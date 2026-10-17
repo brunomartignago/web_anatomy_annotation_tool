@@ -52,6 +52,14 @@ PAGE = f"""<!doctype html>
     {SCROLL_ITEMS}
   </div>
   <script>document.getElementById('scroller').scrollTop = 410;</script>
+  <div style="position: absolute; left: 800px; top: 1800px; width: 400px; height: 100px">
+    <nav style="display: contents; overflow: hidden">
+      <a id="contents-link" href="/x"
+         style="display: inline-block; width: 60px; height: 30px">US</a>
+    </nav>
+    <span style="overflow: hidden"><span id="inline-child"
+      style="display: inline-block; width: 80px; height: 60px">tall</span></span>
+  </div>
   <div id="filler"></div>
   <div id="bottom-bar"></div>
   <div id="gone" style="display: none">hidden</div>
@@ -143,6 +151,18 @@ def test_partly_visible_items_are_clipped_to_the_scroll_box(captured):
         if el.id and el.id.startswith("item"):
             assert scroller_y - 0.5 <= el.bbox[1]
             assert el.bbox[1] + el.bbox[3] <= scroller_y + scroller_h + 0.5
+
+
+def test_overflow_on_boxless_or_inline_elements_does_not_clip(captured):
+    # Like CNN's nav links: a `display: contents; overflow: hidden` wrapper has a 0x0 rect,
+    # but CSS ignores its overflow, so its children are drawn and must be kept.
+    _, _, _, by_id = captured
+    link = by_id["contents-link"]
+    assert link.bbox == pytest.approx((800, 1800, 60, 30), abs=0.5)
+    assert not link.clipped
+    tall = by_id["inline-child"]  # taller than its inline parent's line box
+    assert tall.bbox[2:] == pytest.approx((80, 60), abs=0.5)
+    assert not tall.clipped
 
 
 def test_svg_is_one_box_without_its_shapes(captured):

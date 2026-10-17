@@ -24,14 +24,19 @@
 
   // The visible region (viewport coords) that `el`'s ancestors allow its children to show
   // in, or null for "no clipping". <html> and <body> overflow applies to the window (page
-  // scrolling), not to a box, so they never clip.
+  // scrolling), not to a box, so they never clip. Nor does overflow on `display: contents`
+  // (no box, its rect is 0x0: CNN's nav links sit in one) or on non-replaced inline elements
+  // (an inline <svg> is replaced, so it does clip).
   const clipCache = new Map();
   const childClip = (el) => {
     if (!el || el === document.body || el === document.documentElement) return null;
     if (clipCache.has(el)) return clipCache.get(el);
     let clip = childClip(el.parentElement);
     const cs = getComputedStyle(el);
-    if (cs.overflowX !== "visible" || cs.overflowY !== "visible") {
+    const overflows = cs.overflowX !== "visible" || cs.overflowY !== "visible";
+    const ignoresOverflow =
+      cs.display === "contents" || (cs.display === "inline" && !(el instanceof SVGElement));
+    if (overflows && !ignoresOverflow) {
       const r = el.getBoundingClientRect();
       const own = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
       clip = clip ? intersect(clip, own) : own;
