@@ -16,6 +16,9 @@ It turns the theory in `web-ui.yaml › rules.sections` into section boxes, usin
      Column 0.
 4. Blocks that follow each other with the same columns are joined.
 
+`rules.sections.components` adds a Component to elements by section: links in the header
+and footer are Menu.
+
 Fixed boxes (cookie banners, chat buttons, dialogs) float over the layout and are ignored,
 except for a bar at the top, which is part of the header.
 Elements then get the label of the section their centre is in, or of the nearest one. A
@@ -128,6 +131,7 @@ class RuleSuggester:
         self.panel_max = float(rules.get("panel_max_width_ratio", 0.2))
         self.column_min = float(rules.get("column_min_width_ratio", 0.2))
         self.menu_links = float(rules.get("menu_min_link_ratio", 0.5))
+        self.components = list(rules.get("components") or [])
         limit = int(rules.get("max_columns", 4))
         # Only as many columns as the taxonomy has active values for.
         self.max_columns = next((n for n in range(limit) if f"Column {n + 1}" not in active), limit)
@@ -170,6 +174,15 @@ class RuleSuggester:
             if found:
                 _, label, confidence = found
                 proposals.append(LabelBox(box.id, {ATTRIBUTE: label}, {ATTRIBUTE: confidence}))
+                for rule in self.components:
+                    if label in rule["in"] and box.labels.get("Function") == rule["Function"]:
+                        proposals.append(
+                            LabelBox(
+                                box.id,
+                                {"Component": rule["value"]},
+                                {"Component": float(rule["confidence"])},
+                            )
+                        )
         return proposals
 
     @staticmethod

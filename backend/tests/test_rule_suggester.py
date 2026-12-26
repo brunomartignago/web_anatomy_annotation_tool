@@ -376,6 +376,30 @@ def test_elements_get_the_section_they_are_in_and_reruns_add_nothing(taxonomy, t
     assert twice == once
 
 
+def test_links_in_the_header_and_footer_are_menu(taxonomy, tmp_path):
+    page = Page()  # no nav, header or footer tags: only the sections say what they are
+    bar = page.box(page.body, 0, 0, W, 60, classes=["GlobalHeader"])
+    page.text(bar, 20, 20, 100, tag="a", href=True)
+    page.text(bar, 300, 20, 100)
+    search = page.box(bar, 900, 10, 200, 40, "form", role="search")
+    page.text(search, 900, 20, 100, tag="a", href=True)
+    main = centered(page)
+    page.text(main, 460, 600, 100, tag="a", href=True)
+    foot = page.box(page.body, 0, 2800, W, 200, id="navFooter")
+    page.text(foot, 20, 2850, 100, tag="a", href=True)
+    done, reports = run(taxonomy, tmp_path / "p", blank(), page)
+    assert all(r.error is None and not r.dropped for r in reports), reports
+    found = {b.bbox[:2]: b for b in done.annotations if b.kind == "element"}
+    component = {at: b.labels["Component"] for at, b in found.items()}
+    assert component[(20, 20)] == component[(20, 2850)] == "Menu"
+    assert found[(20, 20)].label_sources["Component"] == "rule"
+    assert component[(300, 20)] == "Blank"  # a text, not a link
+    assert component[(900, 20)] == "Search bar"  # the closer group is surer
+    assert component[(460, 600)] == "Blank"  # a link in the body
+    again, _ = run(taxonomy, tmp_path / "p", done, page)
+    assert again == done
+
+
 def test_a_persons_section_wins(taxonomy, tmp_path):
     once, _ = run(taxonomy, tmp_path / "p", blank(), two_columns())
     page_file = once.model_copy(deep=True)
