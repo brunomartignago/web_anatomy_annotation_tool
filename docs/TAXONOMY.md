@@ -17,7 +17,7 @@ Each element box gets **one value on each axis**. Assigning several labels to on
 
 Examples: a nav link is Typo · Link · Menu, a product thumbnail is Image · Link · Card, and a paragraph is Typo · Text · Blank.
 
-**A picture and its caption or title are two boxes**, because their Form and Function differ. The same goes for text laid over a carousel slide. `Component` says that they belong together.
+**A picture and its caption or title are two boxes**, because their Form and Function differ. The same goes for text laid over a carousel slide, and for a link made of a name and a description (Heading and Text). `Component` says that they belong together.
 
 ## Template sections (stored as the `Taxonomy` attribute)
 - **Header**: the top of the page (logo, navigation, search, login), usually `<header>`.

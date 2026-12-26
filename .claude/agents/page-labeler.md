@@ -32,6 +32,7 @@ Run from the repo root (Git Bash). `A=backend/.venv/Scripts/annotool.exe` on Win
 ## What gets a box
 - One box per element a person would point at. A paragraph or a multi-line title is **one** box. Every nav link, card image, card title and footer link gets its own.
 - A picture and its caption or title are **two** boxes, even when one link covers both. The same goes for the text on a carousel slide and the slide image.
+- A link made of a name and a smaller description is **two** boxes: the name is Heading, the description is Text.
 - An icon and its text that act together (▶ Watch, "More ⌄", a cart icon with "Cart") are **one** box. A standalone icon is its own box.
 - A button, input or dropdown is one box around its whole painted area, with no separate box for the text or icon inside it.
 - Text and links: a tight box around the text itself, not the padding.

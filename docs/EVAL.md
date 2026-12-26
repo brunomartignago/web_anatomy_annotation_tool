@@ -6,12 +6,12 @@
 
 | Measure | Tool | Agent |
 |---|---|---|
-| Elements found | 558/567 (98%) | 536/567 (95%) |
-| Boxes worth keeping | 558/772 (72%) | 536/536 (100%) |
-| Form right | 477/487 (98%), 71 not labeled | 534/536 (100%) |
-| Function right | 383/470 (81%), 88 not labeled | 535/536 (100%) |
-| Component right | 296/558 (53%) | 532/536 (99%) |
-| Template section right | 112/113 (99%), 414 not labeled | 532/536 (99%) |
+| Elements found | 558/567 (98%) | 509/567 (90%) |
+| Boxes worth keeping | 558/772 (72%) | 509/536 (95%) |
+| Form right | 504/514 (98%), 44 not labeled | 507/509 (100%) |
+| Function right | 387/470 (82%), 88 not labeled | 504/509 (99%) |
+| Component right | 296/558 (53%) | 505/509 (99%) |
+| Template section right | 112/113 (99%), 445 not labeled | 505/509 (99%) |
 
 Spot check: 30 of 30 boxes both labelers agreed on were right.
 
@@ -22,7 +22,7 @@ Spot check: 30 of 30 boxes both labelers agreed on were right.
 
 The tool's column is more solid, because its mistakes are what the review looked at.
 
-**Known problem in `reviewed`:** 27 entries in Amazon's footer have a box for the name *and* one around the whole entry. The review asked about names, descriptions and whole entries in separate questions, so the answers didn't add up to one rule.
+**Corrected after the review:** Amazon's 31 footer entries ("Amazon Music / Stream millions of songs") are now two boxes each, name (Heading) and description (Text), by Bruno's decision. The review had asked about names, descriptions and whole entries separately, which left overlapping boxes. The table includes this fix, so it differs from what `annotool review apply` prints.
 
 ## The test (roadmap 4.2b), and how far the two agreed before the review
 Five captured pages were labeled twice, independently:
@@ -63,7 +63,7 @@ Amazon also has 145 boxes that Bruno drew by hand earlier (no labels). They're t
 - **The agent's 74% on Amazon is mostly a rule difference.** Bruno drew picture and caption as one box there, and whole carousel slides as one box. On CNN he drew image and title separately, and the agent was told the CNN rule. Bruno has since confirmed the CNN rule (two boxes), so his Amazon boxes for product tiles and slides don't follow the current rule.
 
 ## Proposed changes (not applied)
-1. **Drop boxes inside a link, button or input that already has one.** Up to 96 fewer extra boxes (127, minus the 31 Amazon footer names Bruno kept). This is a change in `dom.py`, not in `dom_hints`.
+1. **Drop boxes inside a link, button or input that already has one.** 70 of the 127 such boxes were unwanted. The other 57 are Amazon footer names and descriptions, which are wanted, so a link holding a name *and* a description should lose its outer box instead. Another 73 unwanted boxes are outer boxes of that kind. This is a change in `dom.py`, not in `dom_hints`.
 2. **Links inside a `<header>` or `<footer>` are Menu.** Against the reviewed labels it fixes 29 boxes and breaks 3. Also matching class names reaches many more (112 fixed, 23 broken, measured before the review), so that needs geometry (4.3) first.
 3. **Elements with a "button" or "btn" class are Button.** Against the reviewed labels it fixes 14 boxes and breaks 7, so it needs a visual check (does it have a fill or border?), which `dom.json` doesn't record yet.
 
