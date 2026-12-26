@@ -104,9 +104,12 @@ presets:
 
 # ── Rules (used by suggesters; all outputs are suggestions, never ground truth)
 rules:
-  # Template sections — straight from the theory.
+  # Template sections — from the theory, except that widths are measured against the
+  # content area, not the page (Bruno, 2026-12-26). Many sites center their content, so
+  # four clear columns can each be only 14% of the page.
   sections:
-    panel_max_width_ratio: 0.20     # a column narrower than 20% of page width…
+    width_reference: content_area   # what the body is aligned to, without side margins
+    panel_max_width_ratio: 0.20     # a column narrower than 20% of the content area…
     panel_positions: [first, last]  # …and first or last in its row is a Panel
     menu_min_link_ratio: 0.50       # a Panel whose elements are ≥50% links is a Menu
     max_columns: 5                  # Column 1..5 numbered left→right; Column 0 = single column

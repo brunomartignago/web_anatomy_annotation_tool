@@ -12,8 +12,9 @@ from annotool.taxonomy import Taxonomy
 def default_suggesters(taxonomy: Taxonomy) -> list[Suggester]:
     """The registered suggesters, in run order: dom → rule → prior.
 
-    The rule (roadmap 4.3) and prior (4.4) suggesters will join the DOM one here.
+    The prior suggester (roadmap 4.4) will join them here.
     """
     from annotool.suggest.dom import DomSuggester
+    from annotool.suggest.rules import RuleSuggester
 
-    return [DomSuggester.from_taxonomy(taxonomy)]
+    return [DomSuggester.from_taxonomy(taxonomy), RuleSuggester.from_taxonomy(taxonomy)]

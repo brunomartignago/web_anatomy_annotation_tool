@@ -117,7 +117,7 @@ class Suggester(Protocol):
 ### Rule suggester: the theory as code
 1. Find section candidates: `header` and `footer` landmarks, full-width bands, and large containers.
 2. Cluster the boxes inside each band into columns by horizontal gaps. Number them left to right, using 0 for a single column.
-3. A first or last column narrower than 20% of page width is a Panel. A Panel whose elements are at least 50% links is a Menu.
+3. A first or last column narrower than 20% of the content area is a Panel. A Panel whose elements are at least 50% links is a Menu.
 4. Elements inherit `Taxonomy` from the section that contains them.
 
 ### Prior suggester

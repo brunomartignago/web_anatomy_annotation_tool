@@ -23,8 +23,9 @@ Examples: a nav link is Typo · Link · Menu, a product thumbnail is Image · Li
 - **Header**: the top of the page (logo, navigation, search, login), usually `<header>`.
 - **Sub-header**: between the header and the body (breadcrumbs, filters, secondary calls-to-action). Optional.
 - **Footer**: the bottom (site map, contact, links), usually `<footer>`.
-- **Columns**: body regions 20–100% of the body width. *Column 0* means a single-column section, and *Column 1…5* number columns left to right.
-- **Panel**: a first or last column narrower than 20% of page width (*Left/Right Panel*).
+- **Content area**: the width the body is aligned to, without the empty margins on the sides, full-width backgrounds or floating buttons. Column and panel widths are measured against it. *(Changed 2026-12-26. The published write-up measures against the page width, which hid real columns on sites with centered content.)*
+- **Columns**: body regions 20–100% of the content area. *Column 0* means a single-column section, and *Column 1…5* number columns left to right.
+- **Panel**: a first or last column narrower than 20% of the content area (*Left/Right Panel*).
 - **Menu**: a panel where at least 50% of the elements are links (*Left/Right Menu*).
 - **Overlay**: elements layered on the z-axis (modals, sticky bars). They're mapped but excluded from templates. *(Proposed for the tool.)*
 

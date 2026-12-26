@@ -78,6 +78,17 @@ Take the **closest** group.
 - **Header**: top of the page (logo, main navigation, search, login), and notice strips above it.
 - **Sub-header**: a strip between the header and the body, such as breadcrumbs or secondary links.
 - **Footer**: the site map, legal links and contact at the bottom.
-- **Body**: split it into horizontal rows. If a row is one full-width block, such as a hero or a centred title, use **Column 0**. If it has side-by-side columns, each at least 20% of the **page** width (not the content area), number them left to right: **Column 1** to **Column 4**. If a row has more than four, or they're narrower than 20%, it's one grid: use **Column 0**.
-- **Left Panel** / **Right Panel**: a first or last column narrower than 20% beside wider content. If at least half of it is links, use **Left Menu** / **Right Menu**.
+- **Body**: first find the **content area**: the left and right edges most of the body is aligned to. Ignore side margins, full-width backgrounds and floating buttons. Then split the body into horizontal rows:
+  - One block across the row (a hero with text on top of its image, a centred title, a list) is **Column 0**.
+  - Blocks side by side, each taking at least 20% of the **content area** including the gap after it, are numbered left to right: **Column 1** to **Column 4**. Text beside an image, not on top of it, is two columns.
+  - More than four blocks, or blocks narrower than 20%, form one grid: **Column 0**.
+  - A carousel is one block: **Column 0**.
+- **Left Panel** / **Right Panel**: a first or last column narrower than 20% of the content area beside wider content. If at least half of it is links, use **Left Menu** / **Right Menu**.
 - For pop-ups and cookie banners, use the section they sit over and add the note "overlay".
+
+## If you're asked for sections only
+Don't label elements. Look at the whole page at scale 0.4, and at 0.8 where it isn't clear, and write `sections.json` in the page folder:
+```json
+{"content_area": [left, right], "sections": [{"bbox": [x, y, w, h], "label": "Column 1", "note": ""}]}
+```
+Use the Taxonomy rules above. Give one box per block. Rows with the same columns that follow each other are one box per column, but a full-width title between them starts new boxes. Together the boxes should cover every visible element, without overlapping. Cover pop-ups with their own box and the note "overlay". Being about 20 px off is fine.

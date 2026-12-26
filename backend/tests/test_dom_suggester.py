@@ -275,12 +275,12 @@ def test_no_dom_json_means_no_proposals(taxonomy, tmp_path):
 
 
 def test_it_is_registered_and_a_second_run_adds_nothing(taxonomy, tmp_path):
-    assert [s.id for s in default_suggesters(taxonomy)] == ["dom"]
+    assert [s.id for s in default_suggesters(taxonomy)] == ["dom", "rule"]
     folder = write_dom(tmp_path / "page")
     suggesters = default_suggesters(taxonomy)
     once, _ = run_suggesters(blank_page(), suggesters, taxonomy=taxonomy, folder=folder, now=NOW)
-    twice, [report] = run_suggesters(once, suggesters, taxonomy=taxonomy, folder=folder, now=NOW)
-    assert twice == once and report.changed is False
+    twice, reports = run_suggesters(once, suggesters, taxonomy=taxonomy, folder=folder, now=NOW)
+    assert twice == once and not any(r.changed for r in reports)
 
 
 def test_reports_hint_attributes_that_dom_json_does_not_capture(taxonomy):
