@@ -37,10 +37,11 @@ from annotool.taxonomy import Taxonomy
 ATTRIBUTE = "Taxonomy"
 MIN_SIZE = 6  # px; smaller content is noise
 EDGE = 12  # px; edges this close are the same edge
-TOP_SHARE = 0.25  # a header starts within this share of the first screen
+HEADER_MAX = 200  # px; a bar without a header tag is at most this tall
 BANNER_WIDTH = 0.6  # of the page; headers and footers are at least this wide
 CONTENT_MIN, CONTENT_MAX = 0.4, 0.97  # of the page; wider containers are backgrounds
 ROW_OVERLAP = 0.2  # of the shorter one; items overlapping less vertically are two rows
+TALL = 800  # px; overlapping things taller than this are looked into, not closed
 NEARBY = 100  # px; an element this close to a section belongs to it
 PANEL_MIN_HEIGHT = 100  # px; anything shorter beside wide content is just an item
 CAROUSEL = re.compile(r"carousel|slider|swiper|slick|slideshow", re.I)
@@ -96,6 +97,10 @@ def _rect(el: DomElement) -> Rect:
 
 def _overlap(a0: float, a1: float, b0: float, b1: float) -> float:
     return max(0.0, min(a1, b1) - max(a0, b0))
+
+
+def _is_button(el: DomElement) -> bool:
+    return el.tag == "button" or el.role == "button"
 
 
 def _name(el: DomElement) -> str:
@@ -235,7 +240,9 @@ class RuleSuggester:
                 return None  # floats over the page
             children = [n for k in kids[e.i] if (n := build(k)) is not None]
             box = None
-            if e.text_len > 0 and e.text_bbox:
+            if max(e.bbox[2:]) < MIN_SIZE:
+                pass  # hidden text for screen readers
+            elif e.text_len > 0 and e.text_bbox:
                 box = e.text_bbox
             elif e.tag in MEDIA_TAGS or e.tag in CONTROL_TAGS or (e.bg_image and not children):
                 box = e.bbox
@@ -267,20 +274,25 @@ class RuleSuggester:
 
     def _header(self, root: _Node, width: float, screen: float) -> tuple[float, float]:
         """Where the header ends, and how sure that is."""
-        best = (0.0, 0.0)
+        landmarks, named = [], []
         for node in self._walk(root):
             x, y, w, h = node.el.bbox
-            if y > TOP_SHARE * screen or w < BANNER_WIDTH * width or h > 0.5 * screen:
+            if y > 0.5 * screen or w < BANNER_WIDTH * width:
                 continue
-            landmark = node.el.tag == "header" or node.el.role == "banner"
-            if (
-                landmark
+            if node.el.tag == "header" or node.el.role == "banner":
+                if h <= 0.5 * screen:
+                    landmarks.append((y, y + h))
+            elif h <= HEADER_MAX and (
+                node.el.tag == "nav"
                 or re.search("header|masthead", _name(node.el), re.I)
                 or self._is_top_bar(node.el, width, screen)
             ):
-                end = max(y + h, node.rect[3]) if node.rect[3] < 0.5 * screen else y + h
-                best = max(best, (end, CONFIDENCE["landmark" if landmark else "named"]))
-        return best
+                named.append((y, y + h))
+        end = max((e for _, e in landmarks), default=0.0)
+        for top, bottom in sorted(named):  # bars that continue it, or start at the page top
+            if top <= max(end, 4 * EDGE) + EDGE:
+                end = max(end, bottom)
+        return end, CONFIDENCE["landmark" if landmarks else "named"]
 
     def _footer(self, root: _Node, width: float, height: float) -> tuple[float, float]:
         """Where the footer starts, and how sure that is."""
@@ -349,9 +361,7 @@ class RuleSuggester:
         def single(r: Rect) -> None:
             out.append(_Block([r], ["Column 0"], CONFIDENCE["single"]))
 
-        if not node.children or (
-            CAROUSEL.search(_name(node.el)) and not self._is_grid(node, page_width)
-        ):
+        if not node.children or self._is_carousel(node, page_width):
             return single(node.rect)
         if node.own is not None:
             # A background or text of its own: the things on it are one block with it.
@@ -361,12 +371,43 @@ class RuleSuggester:
             if len(row) == 1:
                 self._split(row[0], left, right, page_width, out)
                 continue
+            flow = [n for n in row if n.el.position not in ("absolute", "fixed")]
+            placed = [n for n in row if n not in flow]
+            arrows = any(_is_button(m.el) for n in placed for m in self._walk(n))
+            if len(flow) == 1 and flow[0].children and not arrows:
+                # Pieces placed on one container, such as an arrow or a background: they
+                # belong to its block, but don't hide the columns in it.
+                inner: list[_Block] = []
+                self._split(flow[0], left, right, page_width, inner)
+                if any(len(b.cells) > 1 for b in inner):
+                    out.extend(inner)
+                else:
+                    single(_union(n.rect for n in row))
+                continue
             cells = self._cells(row)
             block = self._columns(cells, left, right) if len(cells) > 1 else None
+            tall = max(n.rect[3] for n in row) - min(n.rect[1] for n in row) > TALL
             if block is not None:
                 out.append(block)
+            elif len(cells) == 1 and tall:  # one odd overlap must not hide a page's layout
+                for n in row:
+                    self._split(n, left, right, page_width, out)
             else:
                 single(_union(n.rect for n in row))
+
+    def _is_carousel(self, node: _Node, page_width: float) -> bool:
+        """Called one, and with a sign that it moves: a slide that is cut off, or buttons."""
+        if not CAROUSEL.search(_name(node.el)) or self._is_grid(node, page_width):
+            return False
+
+        def is_cut(n: _Node, siblings: list[_Node]) -> bool:
+            widest = max(s.el.bbox[2] for s in siblings)
+            return n.el.clipped and n.el.bbox[2] < 0.9 * widest
+
+        return any(
+            _is_button(n.el) or any(is_cut(c, n.children) for c in n.children)
+            for n in self._walk(node)
+        )
 
     def _is_grid(self, node: _Node, page_width: float) -> bool:
         """Two or more rows of side-by-side items don't scroll sideways."""
@@ -380,10 +421,22 @@ class RuleSuggester:
         """Nodes whose vertical ranges overlap are in the same row. A page-wide background
         belongs to the first row on it, but doesn't join the rows that follow."""
         rows: list[list[_Node]] = []
+
+        def extent(node: _Node) -> tuple[float, float]:
+            """Its layout box: content can spill out of it, like a closed menu's items."""
+            _, y, _, h = node.el.bbox
+            fits = h >= MIN_SIZE and _overlap(y, y + h, node.rect[1], node.rect[3]) > 0
+            return (y, y + h) if fits else (node.rect[1], node.rect[3])
+
+        flow = [n for n in nodes if n.el.position not in ("absolute", "fixed")]
+        placed = [n for n in nodes if n.el.position in ("absolute", "fixed")]
+        if not flow:
+            flow, placed = nodes, []
+
         top = bottom = float("-inf")
         behind: _Node | None = None  # a background still waiting for its first row
-        for node in sorted(nodes, key=lambda n: n.rect[1]):
-            _, y0, _, y1 = node.rect
+        for node in sorted(flow, key=lambda n: extent(n)[0]):
+            y0, y1 = extent(node)
             wide = node.rect[2] - node.rect[0] >= CONTENT_MAX * page_width
             leaf = node
             while len(leaf.children) == 1 and leaf.own is None:
@@ -407,6 +460,18 @@ class RuleSuggester:
             else:
                 rows.append([node])
                 top, bottom = y0, y1
+
+        # Pieces placed on top of the layout go with the row they cover most.
+        ranges = [(min(extent(n)[0] for n in r), max(extent(n)[1] for n in r)) for r in rows]
+        for node in placed:
+            y0, y1 = extent(node)
+            shared = [_overlap(y0, y1, a, b) for a, b in ranges]
+            best = max(range(len(rows)), key=shared.__getitem__)
+            if shared[best] > 0:
+                rows[best].append(node)
+            else:
+                rows.append([node])
+                ranges.append((y0, y1))
         return rows
 
     @staticmethod
@@ -426,6 +491,10 @@ class RuleSuggester:
     def _columns(self, cells: list[list[_Node]], left: float, right: float) -> _Block | None:
         area = max(1.0, right - left)
         rects = [_union(n.rect for n in cell) for cell in cells]
+        only_buttons = [all(self._buttons(n) for n in cell) for cell in cells]
+        if any(only_buttons) and not all(only_buttons):
+            return None  # a text and its button are one banner
+
         # Widths come from the columns' own boxes, or from the content if those overlap.
         # A column goes up to the start of the next one, so it includes the gap.
         spans = [
@@ -475,6 +544,12 @@ class RuleSuggester:
             labels.update({i: f"Column {n}" for n, i in enumerate(middle, 1)})
         confidence = CONFIDENCE["panel" if first or last < len(cells) else "columns"]
         return _Block(rects, [labels[i] for i in range(len(cells))], confidence)
+
+    @staticmethod
+    def _buttons(node: _Node) -> bool:
+        while len(node.children) == 1 and not _is_button(node.el):
+            node = node.children[0]
+        return _is_button(node.el)
 
     def _panel(self, side: str, cell: list[_Node]) -> str:
         items, links = sum(n.items for n in cell), sum(n.links for n in cell)

@@ -206,7 +206,36 @@ def test_a_carousel_is_one_block(taxonomy):
     main = centered(page)
     slider = page.box(main, 460, 500, 1000, 300, classes=["product-carousel"])
     page.row(slider, 500, 300, [(460, 320), (800, 320), (1140, 320)])
+    # All of it is visible and nothing moves it: just three columns.
+    assert labels(taxonomy, page) == ["Column 0", "Column 1", "Column 2", "Column 3"]
+    last = page.els[-3]
+    last["clipped"] = True  # by less than a pixel
+    assert "Column 3" in labels(taxonomy, page)
+    last["bbox"][2] = 200  # really cut off
     assert labels(taxonomy, page) == ["Column 0"]
+
+    page = Page()  # not called a carousel, but it has an arrow on it
+    main = centered(page)
+    slider = page.box(main, 460, 500, 1000, 300)
+    page.row(slider, 500, 300, [(460, 320), (800, 320), (1140, 320)])
+    arrow = page.box(slider, 1430, 600, 30, 100, position="absolute")
+    page.box(arrow, 1430, 600, 30, 100, "button")
+    assert labels(taxonomy, page) == ["Column 0"]
+
+
+def test_a_text_and_its_button_are_one_banner(taxonomy):
+    page = Page()
+    main = centered(page)
+    strip = page.box(main, 460, 500, 1000, 60)
+    page.text(page.box(strip, 460, 500, 600, 60), 460, 520, 500)
+    page.text(page.box(strip, 1100, 500, 360, 60), 1200, 510, 200, 40, "button")
+    assert labels(taxonomy, page) == ["Column 0"]
+
+
+def test_text_for_screen_readers_is_not_layout(taxonomy):
+    page = two_columns()
+    page.box(1, 460, 500, 1, 1, "h2", text_len=20, text_bbox=[460, 500, 900, 300])
+    assert labels(taxonomy, page) == ["Column 0", "Column 1", "Column 2"]
 
 
 def test_a_grid_called_carousel_is_still_a_grid(taxonomy):
@@ -239,6 +268,57 @@ def test_a_bar_fixed_or_sticky_at_the_top_is_the_header(taxonomy):
     found = sections(taxonomy, page)
     assert [s.label for s in found] == ["Header", "Column 0", "Column 1", "Column 2"]
     assert found[0].bbox[1] + found[0].bbox[3] == 100
+
+
+def test_content_spilling_out_of_its_box_does_not_join_rows(taxonomy):
+    page = Page()  # a closed menu whose hidden items hang over the body
+    header = page.box(page.body, 0, 0, W, 60, "header")
+    page.text(header, 20, 20, 100)
+    page.text(header, 460, 300, 300, 500)
+    bar = page.box(page.body, 0, 60, W, 60)
+    page.text(bar, 460, 80, 1000, 600)
+    main = page.box(page.body, 460, 400, 1000, 1500, "main")
+    page.row(main, 400, 1500, [(460, 490), (970, 490)])
+    assert labels(taxonomy, page)[-2:] == ["Column 1", "Column 2"]
+
+
+def test_an_absolute_piece_does_not_join_rows(taxonomy):
+    page = Page()
+    main = centered(page, h=900)
+    page.row(main, 500, 300, [(460, 490), (970, 490)])
+    page.text(main, 460, 810, 1000, 40, "h2")
+    page.row(main, 860, 300, [(460, 490), (970, 490)])
+    page.box(main, 1400, 480, 50, 700, "svg", position="absolute")
+    assert labels(taxonomy, page) == [
+        "Column 0", "Column 1", "Column 2", "Column 0", "Column 1", "Column 2",
+    ]  # fmt: skip
+
+
+def test_a_tall_overlap_is_looked_into(taxonomy):
+    page = Page()
+    a = page.box(page.body, 460, 100, 1000, 2000)
+    page.row(a, 100, 2000, [(460, 490), (970, 490)])
+    b = page.box(page.body, 460, 150, 1000, 1900)
+    page.text(b, 460, 150, 1000, 1900)
+    assert {"Column 1", "Column 2"} <= set(labels(taxonomy, page))
+
+
+def test_which_boxes_are_headers(taxonomy):
+    page = two_columns()  # below an ad
+    ad = page.box(page.body, 460, 0, 1000, 290)
+    page.text(ad, 460, 20, 900, 250)
+    header = page.box(page.body, 360, 290, 1200, 60, "header")
+    page.text(header, 460, 300, 100)
+    assert labels(taxonomy, page)[:2] == ["Header", "Column 0"]
+
+    page = two_columns()  # a navigation bar; and a hero that is only called "header"
+    nav = page.box(page.body, 0, 0, W, 100, "nav")
+    page.text(nav, 460, 30, 100)
+    hero = page.box(page.body, 0, 100, W, 280, classes=["hero__header"])
+    page.text(hero, 460, 200, 300)
+    found = sections(taxonomy, page)
+    assert [s.label for s in found][:2] == ["Header", "Column 0"]
+    assert found[0].bbox[3] < 100
 
 
 def test_floating_boxes_are_not_layout(taxonomy):
