@@ -18,8 +18,8 @@ It turns the theory in `web-ui.yaml › rules.sections` into section boxes, usin
 
 Fixed boxes (cookie banners, chat buttons, dialogs) float over the layout and are ignored,
 except for a bar at the top, which is part of the header.
-Elements then get the label of the section their centre is in, or of the nearest one. A section that a person drew
-or changed wins over a proposed one that overlaps it.
+Elements then get the label of the section their centre is in, or of the nearest one. A
+section that a person drew or changed wins over a proposed one that overlaps it.
 """
 
 import re

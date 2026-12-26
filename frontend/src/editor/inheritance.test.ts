@@ -42,6 +42,19 @@ describe('inheritance (3.4a)', () => {
     expect(logo.parent_id).toBe('header')
   })
 
+  it('a label the rule suggester read from a section follows when the section changes', () => {
+    const column = box('col', 'section', [0, 300, 960, 3700], { Taxonomy: 'Left Menu' })
+    const at: BBox = [50, 500, 200, 40]
+    const ruled = box('ruled', 'element', at, { Taxonomy: 'Column 1' }, { Taxonomy: 'rule' })
+    const same = box('same', 'element', at, { Taxonomy: 'Left Menu' }, { Taxonomy: 'rule' })
+    const human = box('human', 'element', at, { Taxonomy: 'Column 1' }, { Taxonomy: 'human' })
+    const out = run(doc(column, ruled, same, human))
+    expect(get(out, 'ruled').labels.Taxonomy).toBe('Left Menu')
+    expect(get(out, 'ruled').label_sources).toEqual({ Taxonomy: 'inherited' })
+    expect(get(out, 'same').label_sources).toEqual({ Taxonomy: 'rule' }) // nothing to change
+    expect(get(out, 'human').labels.Taxonomy).toBe('Column 1')
+  })
+
   it('the smallest containing box wins', () => {
     const column = box('col', 'section', [0, 300, 960, 3700], { Taxonomy: 'Column 1' })
     const body = box('body', 'section', [0, 300, 1920, 3700], { Taxonomy: 'Column 0' })
