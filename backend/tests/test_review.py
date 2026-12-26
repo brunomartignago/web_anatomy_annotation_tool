@@ -8,7 +8,14 @@ import pytest
 from PIL import Image
 
 from annotool.agent import prepare, submit
-from annotool.review import apply_decisions, build_review, make_items, make_questions, settle
+from annotool.review import (
+    accuracy_markdown,
+    apply_decisions,
+    build_review,
+    make_items,
+    make_questions,
+    settle,
+)
 from annotool.suggest.base import AddBox
 from annotool.suggest.compare import compare
 from annotool.suggest.evaluate import ground_truth
@@ -85,6 +92,21 @@ def test_apply_writes_a_new_project_with_the_answers(review):
         apply_decisions(data_dir, out, decisions(out), "done", TAXONOMY)
     with pytest.raises(ValueError, match="another review"):
         apply_decisions(data_dir, out, {**decisions(out), "review": "x"}, "other", TAXONOMY)
+
+
+def test_accuracy_scores_both_against_the_answers(review):
+    _, out, _ = review
+    data = json.loads((out / "review.json").read_text("utf-8"))
+    answers = {COMPONENT: "Menu", "only|tool|alone|Typo · Text": "drop"}
+    spot = {data["spot"][0]: "right"}
+    report = accuracy_markdown(data, decisions(out, answers=answers, spot=spot), list(TEXT))
+    assert "| Elements found | 2/2 (100%) | 2/2 (100%) |" in report
+    assert "| Boxes worth keeping | 2/3 (67%) | 2/2 (100%) |" in report
+    assert "| Component right | 1/2 (50%) | 2/2 (100%) |" in report
+    assert "| Taxonomy right | 0/0 (—), 2 not labeled | 2/2 (100%) |" in report
+    assert "Spot check: 1/1 (100%) right." in report
+    open_box = accuracy_markdown(data, decisions(out), list(TEXT))
+    assert "| Boxes worth keeping | 1/1 (100%) | 1/1 (100%) |" in open_box
 
 
 def test_unanswered_overridden_and_wrong_boxes(review):

@@ -767,13 +767,17 @@ def review_apply(
 ) -> None:
     """Write the settled boxes to a new project, ready for `annotool serve`."""
     from annotool.project import project_dir
-    from annotool.review import apply_decisions
+    from annotool.review import accuracy_markdown, apply_decisions
 
     data_dir = _data_dir()
     try:
         answers = json.loads(decisions.read_text(encoding="utf-8"))
         folder = project_dir(data_dir, blind) / "review"
-        counts = apply_decisions(data_dir, folder, answers, to, _load_default_taxonomy())
+        tax = _load_default_taxonomy()
+        counts = apply_decisions(data_dir, folder, answers, to, tax)
+        data = json.loads((folder / "review.json").read_text(encoding="utf-8"))
+        report = accuracy_markdown(data, answers, [a.id for a in tax.attributes])
     except (ValueError, KeyError, LookupError, OSError) as exc:
         raise _fail(str(exc)) from exc
     typer.echo(f"{to}: " + ", ".join(f"{n} {status}" for status, n in sorted(counts.items())))
+    typer.echo(f"\n{report}")

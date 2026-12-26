@@ -1,8 +1,30 @@
 # How good are the suggestions?
 
-**Status: 26 December 2026, before Bruno's review.** Until that's done, the first two tables show how much two labelers *agree*, not how often they're *right*.
+**Status: 26 December 2026, reviewed by Bruno.** He answered all 64 questions and 30 spot checks. The settled labels are in the `reviewed` project.
 
-## The test (roadmap 4.2b)
+## Result
+
+| Measure | Tool | Agent |
+|---|---|---|
+| Elements found | 558/567 (98%) | 536/567 (95%) |
+| Boxes worth keeping | 558/772 (72%) | 536/536 (100%) |
+| Form right | 477/487 (98%), 71 not labeled | 534/536 (100%) |
+| Function right | 383/470 (81%), 88 not labeled | 535/536 (100%) |
+| Component right | 296/558 (53%) | 532/536 (99%) |
+| Template section right | 112/113 (99%), 414 not labeled | 532/536 (99%) |
+
+Spot check: 30 of 30 boxes both labelers agreed on were right.
+
+**Read the agent's column with care.** It's an upper bound:
+- Bruno saw a recommended answer for most questions, and nearly all label recommendations sided with the agent. He overruled the recommendation for 39 of 612 answers.
+- Labels nobody disputed count as right. The spot check supports that, but with 30 boxes the real error rate could still be up to about 10%.
+- "Elements found" can only count elements that at least one labeler boxed.
+
+The tool's column is more solid, because its mistakes are what the review looked at.
+
+**Known problem in `reviewed`:** 27 entries in Amazon's footer have a box for the name *and* one around the whole entry. The review asked about names, descriptions and whole entries in separate questions, so the answers didn't add up to one rule.
+
+## The test (roadmap 4.2b), and how far the two agreed before the review
 Five captured pages were labeled twice, independently:
 - **Tool**: the DOM suggester (`suggest/dom.py`), which reads the page's code.
 - **Agent**: a vision agent ([`page-labeler`](../.claude/agents/page-labeler.md)) that only sees the screenshot. It works in a separate project without `dom.json` or suggestions. Its tool calls were checked afterwards and it opened nothing off-limits.
@@ -41,16 +63,14 @@ Amazon also has 145 boxes that Bruno drew by hand earlier (no labels). They're t
 - **The agent's 74% on Amazon is mostly a rule difference.** Bruno drew picture and caption as one box there, and whole carousel slides as one box. On CNN he drew image and title separately, and the agent was told the CNN rule. Bruno has since confirmed the CNN rule (two boxes), so his Amazon boxes for product tiles and slides don't follow the current rule.
 
 ## Proposed changes (not applied)
-1. **Drop boxes inside a link, button or input that already has one.** Up to 127 fewer extra boxes. This is a change in `dom.py`, not in `dom_hints`.
-2. **Links inside a `<header>` or `<footer>` are Menu.** Fixes 33 of the 124 Menu/Blank disputes and breaks 1. Also matching class names fixes 112 but breaks 23, so that needs geometry (4.3) first.
-3. **Elements with a "button" or "btn" class are Button.** Fixes 14 of 18 and breaks 11, so it needs a visual check (does it have a fill or border?), which `dom.json` doesn't record yet.
+1. **Drop boxes inside a link, button or input that already has one.** Up to 96 fewer extra boxes (127, minus the 31 Amazon footer names Bruno kept). This is a change in `dom.py`, not in `dom_hints`.
+2. **Links inside a `<header>` or `<footer>` are Menu.** Against the reviewed labels it fixes 29 boxes and breaks 3. Also matching class names reaches many more (112 fixed, 23 broken, measured before the review), so that needs geometry (4.3) first.
+3. **Elements with a "button" or "btn" class are Button.** Against the reviewed labels it fixes 14 boxes and breaks 7, so it needs a visual check (does it have a fill or border?), which `dom.json` doesn't record yet.
 
 Card and Banner can't be fixed from class names: they matched 0 of 43 and 10 of 40. The agent is the better source for Component until 4.3.
 
-*Fixes* and *breaks* assume the agent's label is right where the two differ, so recheck them after the review.
-
 ## Limits
-- Five pages, and both labelers were built by the same AI, so they can share mistakes. The review includes 30 random boxes they agree on to measure that.
+- Five pages, and both labelers were built by the same AI, so they can share mistakes. The 30 spot checks are the only test of that.
 - The agent's instructions were clarified after its first page (NPS), before anyone looked at the tool's answers. NPS was labeled with the earlier version.
 - The agent also loads `CLAUDE.md`, which describes the suggester in general terms.
 

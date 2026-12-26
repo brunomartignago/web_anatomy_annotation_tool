@@ -118,6 +118,7 @@ Form, Function, Component: the element axes. *Taxonomy* (attribute name) means t
 - 4.2b (agent part): `.claude/agents/page-labeler.md` labels from the screenshot only, through `annotool agent prepare / view / submit` (`agent.py`). `suggest/compare.py` pairs boxes by geometry only, and `review.py` groups the differences into one self-contained HTML page. Results are in `docs/EVAL.md`.
   - **Bruno's Amazon page** (`ua-check/www_amazon_com`) has 145 hand-drawn boxes and no labels, so it can check boxes but not labels. Never overwrite it or use it to write the agent's rules. Its product tiles and slides are one box each, which predates the rule that picture and caption are two boxes (decided 2026-12-26).
   - **Reviewed boxes keep source `dom`/`llm`**, so `ground_truth` still leaves them out.
+  - **Reviewed 2026-12-26** into project `reviewed` (567 boxes kept). 27 Amazon footer entries have nested boxes, because the review asked about names, descriptions and whole entries separately. Next time, ask about nested boxes as one question.
   - **Tightening** (`agent.tighten`) gives up when a side keeps cutting through ink for 8 px. Before that, it inflated boxes on photos and dark icons.
   - **New agent files** may only be picked up after a while or in a new session. The app's preview pane blocks local image files, so the crops are embedded.
   - `uv` was missing from this PC on 2026-12-26. `backend/.venv/Scripts/` still works.

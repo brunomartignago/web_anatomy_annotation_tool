@@ -307,6 +307,54 @@ def settle(
     )
 
 
+def accuracy_markdown(
+    data: Mapping[str, Any], decisions: Mapping[str, Any], attributes: Sequence[str]
+) -> str:
+    """Both labelers against the settled answers. Labels nobody disputed count as right, so
+    the spot check is what says how far to trust that. Open boxes are left out."""
+    now = datetime.now(UTC)
+    boxes = {"tool": [0, 0], "agent": [0, 0]}  # kept, drawn
+    labels = {w: {a: [0, 0, 0] for a in attributes} for w in boxes}  # right, given, wanted
+    elements = 0
+    for item in data["items"]:
+        final = settle(item, decisions["answers"], decisions["overrides"], decisions["spot"], now)
+        if final.status == "suggested":
+            continue
+        kept = final.status != "rejected"
+        elements += kept
+        disputes = {k.split("|")[1]: k.split("|") for k in item["asks"] if k.startswith("label|")}
+        for who in ("tool", "agent") if item["who"] == "both" else (item["who"],):
+            boxes[who][0] += kept
+            boxes[who][1] += 1
+            if not kept:
+                continue
+            own = item["box"]["labels"] if who == "tool" else item["labels"]
+            for attribute in attributes:
+                if attribute not in final.labels:
+                    continue
+                given = own.get(attribute)
+                if attribute in disputes:
+                    given = disputes[attribute][3 if who == "tool" else 2]
+                score = labels[who][attribute]
+                score[0] += given == final.labels[attribute]
+                score[1] += given is not None
+                score[2] += 1
+    lines = ["| Measure | Tool | Agent |", "|---|---|---|"]
+    found = [fraction(boxes[who][0], elements) for who in boxes]
+    lines.append(f"| Elements found | {' | '.join(found)} |")
+    lines.append(f"| Boxes worth keeping | {' | '.join(fraction(*b) for b in boxes.values())} |")
+    for attribute in attributes:
+        cells = []
+        for who in boxes:
+            right, given, wanted = labels[who][attribute]
+            silent = f", {wanted - given} not labeled" if wanted > given else ""
+            cells.append(fraction(right, given) + silent)
+        lines.append(f"| {attribute} right | {' | '.join(cells)} |")
+    spot = list(decisions["spot"].values())
+    lines += ["", f"Spot check: {fraction(spot.count('right'), len(spot))} right."]
+    return "\n".join(lines)
+
+
 def apply_decisions(
     data_dir: Path, review_dir: Path, decisions: Mapping[str, Any], target: str, taxonomy: Taxonomy
 ) -> dict[str, int]:
