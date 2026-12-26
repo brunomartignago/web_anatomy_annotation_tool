@@ -91,6 +91,25 @@ The DOM suggester now leaves one box per element (`dom.py › _untangle`):
 - **What it still misses on Microsoft:** ten of the 15 are carousel controls and very padded menu links. The menu links are boxed, but too loosely to count as a match.
 - **Not fixed:** Component (52% on the reviewed pages, 59% on Microsoft) and columns.
 
+## Template sections (roadmap 4.3, 26 December 2026)
+`suggest/rules.py` finds the header, footer, columns, panels and menus. Widths are measured against the **content area**, which replaces the page-width rule. A blind agent marked the sections on 19 pages from the screenshots alone. The score is the share of the tool's element boxes that get the same section from both.
+
+Each set of new pages was scored once with committed rules, before anyone had looked at its results. After that, it was used to improve the rules.
+
+| Pages | First look | Final rules |
+|---|---|---|
+| 6 known pages (Amazon, HP, Netflix, NPS, USA.gov, Microsoft), used for tuning | – | 716/728 (98%) |
+| New set 1: Census, IBM, Target | 379/523 (72%) | 490/523 (94%) |
+| New set 2: Al Jazeera, Intel, Samsung, SSA | 421/784 (54%) | 747/784 (95%) |
+| **New set 3: BBC, FEMA, Figma, NASA, Wikipedia, Zappos** | **979/1174 (83%)** | same rules |
+
+- **Expect about 83% on a new page**, from 69% (BBC) to 95% (Zappos). Elements that the agent put in columns or panels are harder: 305/427 (71%).
+- **The later fixes helped only some pages.** The first version scores 995/1174 (85%) on set 3, about the same as the final one. The fixes are for pages where one odd element (a dialog, a hidden menu) turned the whole body into a single block: Al Jazeera went from 18% to 97%. On set 3, Figma and Wikipedia got worse.
+- **Largest open question: columns inside columns.** On BBC, a wide area beside a sidebar has columns of its own. The tool numbers the outer split and the agent numbered the inner columns. The theory doesn't say which is right.
+- **Other known errors:** a carousel title with its arrows is read as two columns (BBC), and IBM's column numbers are off by one where the first column holds only a title. Sub-headers aren't detected.
+- **The reviewed labels follow the old rule.** In the `reviewed` project, 88 elements on USA.gov, Netflix and NPS are Column 0 by page width, but Column 1–4 by content area. They haven't been changed.
+- The agent is the only reference here. Bruno hasn't reviewed these sections.
+
 ## Limits
 - Five pages, and both labelers were built by the same AI, so they can share mistakes. The 30 spot checks are the only test of that.
 - The agent's instructions were clarified after its first page (NPS), before anyone looked at the tool's answers. NPS was labeled with the earlier version.

@@ -115,8 +115,8 @@ class Suggester(Protocol):
 `dom_extract.js` walks the rendered page and keeps elements that are visible, non-zero in size, not fully covered, and either leaf-like (text, media, form controls) or semantic containers (`nav`, `header`, `footer`, `article`, `table`, `[role]`). It records document-space boxes, so they line up exactly with `page.png` because both come from the same Playwright session. Fixed and sticky elements are flagged as Overlay candidates.
 
 ### Rule suggester: the theory as code
-1. Find section candidates: `header` and `footer` landmarks, full-width bands, and large containers.
-2. Cluster the boxes inside each band into columns by horizontal gaps. Number them left to right, using 0 for a single column.
+1. Find the header and footer from landmark tags, names and position, and the content area from the edges most of the body is aligned to.
+2. Walk down the DOM. Children stacked on top of each other are split further, and children side by side are columns, numbered left to right (0 for a single column). Rows come from layout boxes, not visible content, which can spill out of its container.
 3. A first or last column narrower than 20% of the content area is a Panel. A Panel whose elements are at least 50% links is a Menu.
 4. Elements inherit `Taxonomy` from the section that contains them.
 

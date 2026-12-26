@@ -114,8 +114,11 @@ Decisions only Bruno can make are marked **🟡 DECIDE**. Claude Code should sto
   - ✅ Tests cover each case. Boxes worth keeping went from 72% to 92% on the reviewed pages and from 82% to 90% on an unseen page (Microsoft). Numbers are in [`docs/EVAL.md`](EVAL.md).
 - [ ] **3.6b Select similar by DOM signature** (moved here from Phase 3: it needs boxes linked to DOM nodes, which 4.2 creates)
   - Shift+A first matches boxes with the same DOM signature (tag + role + class stem), then falls back to 3.6a. A box's `dom` link has `index`, `tag`, `role` and `selector` but no classes, so the class stem comes from `dom.json` by `index` (a small endpoint, or the signature stored when 4.2 builds the box).
-- [ ] **4.3 Rule suggester**
+- [x] **4.3 Rule suggester**
   - Implement the section, column, panel and menu rules from `web-ui.yaml › rules.sections` in `geometry.py` and `suggest/rules.py`, with unit tests on synthetic layouts (1-col, 2-col + left panel, 3-col + right menu, header/sub-header/footer).
+  - Decided 2026-12-26: widths are measured against the **content area**, not the page.
+  - ✅ Done in `suggest/rules.py`, except sub-headers. It agrees with a blind agent on 83% of elements on six unseen pages. See [`docs/EVAL.md`](EVAL.md).
+  - 🟡 DECIDE: when a column has columns inside it, which ones are numbered?
 - [ ] **4.4 Prior suggester**
   - Build co-occurrence tables from accepted boxes in the project. Fill in missing attributes and re-rank the presets per project.
 - [ ] **4.5 Review mode**

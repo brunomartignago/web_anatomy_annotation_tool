@@ -123,6 +123,11 @@ Form, Function, Component: the element axes. *Taxonomy* (attribute name) means t
   - **New agent files** may only be picked up after a while or in a new session. The app's preview pane blocks local image files, so the crops are embedded.
   - `uv` was missing from this PC on 2026-12-26. `backend/.venv/Scripts/` still works.
 - 4.2c: `dom.py › _untangle` leaves one box per element, after the wrapper collapse. A link is a group if it holds a picture and text, a heading and more text, or an icon far from its text. Form controls are never groups, unless they're wider than 80% of the page. Suggest never deletes boxes, so pages suggested before this change (e.g. `dom-gap`) keep their extra boxes. `agent-holdout/www_microsoft_com` was the unseen test page and has now been looked at, so pick another one next time.
+- 4.3: `suggest/rules.py` proposes `kind: section` boxes and labels each element from the section it's in (source `rule`). Column 5 is still *proposed* in the taxonomy, so five blocks side by side are Column 0.
+  - **Rows use layout boxes** (`el.bbox`), not content: a closed menu or a "skip" link can spill over the whole page. Only `position: fixed` counts as floating, except for a bar at the top.
+  - **A carousel needs evidence** (a cut-off slide or buttons), not just the class name.
+  - **A person's section wins** over an overlapping proposal, and `inheritance.ts` lets `rule` labels follow a corrected section.
+  - **Testing:** the blind sections are in `sections-known` and `sections-unseen{,-2,-3}`. All 19 pages have now been looked at, so use new ones next time. Compare old and new rules on the *same* new pages: the scores vary a lot from page to page.
 - Data: `data/` is its own **private** git repo (https://github.com/brunomartignago/web_anatomy_annotation_data). Its `.gitignore` is an allow-list (JSON, YAML, legacy CSV/TXT), so screenshots can't be committed. Commit there after labeling.
 - GitHub: `origin` = https://github.com/brunomartignago/web_anatomy_annotation_tool (public). The repo name differs from the package/CLI name `annotool`, and that's intentional. Push to `main` after each committed roadmap item.
 <!-- Claude Code: append dated, one-line learnings here -->
