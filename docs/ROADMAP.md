@@ -118,7 +118,7 @@ Decisions only Bruno can make are marked **🟡 DECIDE**. Claude Code should sto
   - Implement the section, column, panel and menu rules from `web-ui.yaml › rules.sections` in `geometry.py` and `suggest/rules.py`, with unit tests on synthetic layouts (1-col, 2-col + left panel, 3-col + right menu, header/sub-header/footer).
   - Decided 2026-12-26: widths are measured against the **content area**, not the page.
   - ✅ Done in `suggest/rules.py`, except sub-headers. It agrees with a blind agent on 83% of elements on six unseen pages. See [`docs/EVAL.md`](EVAL.md).
-  - 🟡 DECIDE: when a column has columns inside it, which ones are numbered?
+  - Decided 2026-12-26: when a column has columns inside it, only the **outer** ones are numbered.
 - [ ] **4.4 Prior suggester**
   - Build co-occurrence tables from accepted boxes in the project. Fill in missing attributes and re-rank the presets per project.
 - [ ] **4.5 Review mode**

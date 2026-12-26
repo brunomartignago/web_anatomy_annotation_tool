@@ -81,6 +81,7 @@ Take the **closest** group.
 - **Body**: first find the **content area**: the left and right edges most of the body is aligned to. Ignore side margins, full-width backgrounds and floating buttons. Then split the body into horizontal rows:
   - One block across the row (a hero with text on top of its image, a centred title, a list) is **Column 0**.
   - Blocks side by side, each taking at least 20% of the **content area** including the gap after it, are numbered left to right: **Column 1** to **Column 4**. Text beside an image, not on top of it, is two columns.
+  - **Number only the outer columns.** Look for the widest split first: if a wide area sits beside a sidebar that runs down along it, the wide area is Column 1 and the sidebar is Column 2, even when the wide area has rows or columns of its own inside.
   - More than four blocks, or blocks narrower than 20%, form one grid: **Column 0**.
   - A carousel is one block: **Column 0**.
 - **Left Panel** / **Right Panel**: a first or last column narrower than 20% of the content area beside wider content. If at least half of it is links, use **Left Menu** / **Right Menu**.

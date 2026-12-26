@@ -105,7 +105,7 @@ Each set of new pages was scored once with committed rules, before anyone had lo
 
 - **Expect about 83% on a new page**, from 69% (BBC) to 95% (Zappos). Elements that the agent put in columns or panels are harder: 305/427 (71%).
 - **The later fixes helped only some pages.** The first version scores 995/1174 (85%) on set 3, about the same as the final one. The fixes are for pages where one odd element (a dialog, a hidden menu) turned the whole body into a single block: Al Jazeera went from 18% to 97%. On set 3, Figma and Wikipedia got worse.
-- **Largest open question: columns inside columns.** On BBC, a wide area beside a sidebar has columns of its own. The tool numbers the outer split and the agent numbered the inner columns. The theory doesn't say which is right.
+- **Columns inside columns.** On BBC, a wide area beside a sidebar has columns of its own. The tool numbers the outer split and the agent numbered the inner columns. Bruno chose the outer columns on 2026-12-26, so the tool was right there. The agent's marks and the scores above predate that decision and haven't been redone.
 - **Other known errors:** a carousel title with its arrows is read as two columns (BBC), and IBM's column numbers are off by one where the first column holds only a title. Sub-headers aren't detected.
 - **The reviewed labels follow the old rule.** In the `reviewed` project, 88 elements on USA.gov, Netflix and NPS are Column 0 by page width, but Column 1–4 by content area. They haven't been changed.
 - The agent is the only reference here. Bruno hasn't reviewed these sections.

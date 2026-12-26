@@ -114,6 +114,7 @@ rules:
     menu_min_link_ratio: 0.50       # a Panel whose elements are ≥50% links is a Menu
     max_columns: 5                  # Column 1..5 numbered left→right; Column 0 = single column
     column_min_width_ratio: 0.20
+    nested_columns: outer           # columns inside a column keep its number (Bruno, 2026-12-26)
     overlay_when: [position_fixed, position_sticky_not_header, role_dialog]
 
   # DOM → label hints, applied to elements captured from the live page.
