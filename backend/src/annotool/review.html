@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Label review</title>
+<style>
+  :root { --ink: #1c1f24; --soft: #5d6570; --line: #d9dde3; --bg: #f5f6f8; --pick: #1257d6; --other: #b5480a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+  header { position: sticky; top: 0; z-index: 2; background: #fff; border-bottom: 1px solid var(--line);
+    padding: 12px 24px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  h1 { font-size: 18px; margin: 0; }
+  #progress { color: var(--soft); flex: 1; min-width: 12ch; }
+  main { max-width: 1280px; margin: 0 auto; padding: 16px 24px 80px; }
+  .intro { color: var(--soft); max-width: 75ch; }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin: 16px 0; }
+  section.done { border-left: 4px solid var(--pick); }
+  h2 { font-size: 17px; margin: 0; }
+  h2 small { font-weight: 400; color: var(--soft); }
+  p { margin: 4px 0 10px; }
+  .why { background: #eef3fd; border-radius: 6px; padding: 8px 10px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  button, select { font: inherit; padding: 6px 14px; border: 1px solid #9aa3af; border-radius: 6px; background: #fff; cursor: pointer; }
+  button[aria-pressed=true] { background: var(--pick); border-color: var(--pick); color: #fff; }
+  button:focus-visible, select:focus-visible { outline: 3px solid #8ab4ff; outline-offset: 1px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+  .item { border: 1px solid var(--line); border-radius: 6px; padding: 6px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+  .item.differs { border-color: var(--other); box-shadow: 0 0 0 1px var(--other); }
+  .item img { width: 100%; height: 130px; object-fit: contain; background: #e9ebef; border-radius: 4px; }
+  .item .meta { color: var(--soft); overflow-wrap: anywhere; flex: 1; }
+  .item select, .item button { font-size: 13px; padding: 3px 6px; width: 100%; }
+</style>
+<header>
+  <h1>Label review</h1>
+  <span id="progress" aria-live="polite"></span>
+  <button id="advice">Accept all remaining recommendations</button>
+  <button id="save">Download decisions.json</button>
+</header>
+<main>
+  <p class="intro">Two labelers worked separately: the tool, which reads the page's code, and an agent that only saw the
+    screenshot. These are the places where they differ. One answer covers the whole group, and you can change single
+    boxes under their picture. Answers are kept in this browser, so you can stop and come back.</p>
+  <div id="questions"></div>
+</main>
+<script>
+const DATA = /*DATA*/null;
+const items = Object.fromEntries(DATA.items.map(i => [i.id, i]));
+const KEY = 'annotool-review-' + DATA.created_at;
+const empty = { answers: {}, overrides: {}, spot: {} };
+const state = Object.assign(empty, JSON.parse(localStorage.getItem(KEY) || '{}'));
+const el = (tag, props = {}, ...kids) => {
+  const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n;
+};
+const labelText = i => Object.values(i.labels).join(' · ');
+
+function save() {
+  localStorage.setItem(KEY, JSON.stringify(state));
+  const done = DATA.questions.filter(q => state.answers[q.key]).length;
+  const spot = DATA.spot.filter(id => state.spot[id]).length;
+  document.getElementById('progress').textContent =
+    `${done} of ${DATA.questions.length} questions, ${spot} of ${DATA.spot.length} spot checks`;
+}
+
+function picture(i) {
+  return [el('img', { src: DATA.images[i.id], alt: i.name || labelText(i) }),
+    el('div', { className: 'meta', textContent: `${i.page.replace(/^www_/, '')}${i.name ? ': ' + i.name : ''} (${labelText(i)})` })];
+}
+
+function question(q) {
+  const box = el('section');
+  const draw = () => {
+    const answer = state.answers[q.key];
+    box.className = answer ? 'done' : '';
+    box.replaceChildren();
+    box.append(el('h2', {}, q.title + ' ', el('small', { textContent: `${q.items.length} ${q.items.length === 1 ? 'box' : 'boxes'}` })));
+    box.append(el('p', { textContent: q.detail }));
+    if (q.why) box.append(el('p', { className: 'why', textContent: `${q.advice ? 'Recommended: ' + q.advice : 'Your call'}. ${q.why}` }));
+    const set = v => { state.answers[q.key] = v; save(); draw(); };
+    const row = el('div', { className: 'row' });
+    for (const c of q.choices) {
+      const b = el('button', { textContent: c, onclick: () => set(c) });
+      b.setAttribute('aria-pressed', answer === c); row.append(b);
+    }
+    if (q.others.length) {
+      const s = el('select', { ariaLabel: 'Another value', onchange: e => e.target.value && set(e.target.value) },
+        el('option', { value: '', textContent: 'Another value…' }), ...q.others.map(o => el('option', { value: o, textContent: o })));
+      s.value = q.others.includes(answer) ? answer : ''; row.append(s);
+    }
+    box.append(row);
+    const grid = el('div', { className: 'grid' });
+    for (const id of q.items) {
+      const k = `${id}|${q.key}`, own = state.overrides[k];
+      const s = el('select', { ariaLabel: 'Answer for this box only', onchange: e => {
+        if (e.target.value) state.overrides[k] = e.target.value; else delete state.overrides[k];
+        save(); draw();
+      } }, el('option', { value: '', textContent: 'Same as the group' }),
+        ...[...q.choices, ...q.others].map(o => el('option', { value: o, textContent: `Only this one: ${o}` })));
+      s.value = own || '';
+      grid.append(el('div', { className: 'item' + (own ? ' differs' : '') }, ...picture(items[id]), s));
+    }
+    box.append(grid);
+  };
+  draw(); box.redraw = draw; return box;
+}
+
+function spotSection() {
+  const box = el('section');
+  box.append(el('h2', {}, 'Spot check: are these right? ', el('small', { textContent: 'both labelers agreed' })),
+    el('p', { textContent: 'A random sample, because two labelers can make the same mistake.' }));
+  const grid = el('div', { className: 'grid' });
+  for (const id of DATA.spot) {
+    const row = el('div', { className: 'row' }), buttons = {};
+    const mark = () => { for (const [v, b] of Object.entries(buttons)) b.setAttribute('aria-pressed', state.spot[id] === v); };
+    for (const v of ['right', 'wrong']) {
+      buttons[v] = el('button', { textContent: v, style: 'width:auto', onclick: () => { state.spot[id] = v; save(); mark(); } });
+      row.append(buttons[v]);
+    }
+    mark();
+    grid.append(el('div', { className: 'item' }, ...picture(items[id]), row));
+  }
+  box.append(grid); return box;
+}
+
+const root = document.getElementById('questions');
+const sections = DATA.questions.map(question);
+root.append(...sections);
+if (DATA.spot.length) root.prepend(spotSection());
+document.getElementById('advice').onclick = () => {
+  for (const q of DATA.questions) if (q.advice && !state.answers[q.key]) state.answers[q.key] = q.advice;
+  save(); sections.forEach(s => s.redraw());
+};
+document.getElementById('save').onclick = () => {
+  const blob = new Blob([JSON.stringify({ review: DATA.created_at, ...state }, null, 2)], { type: 'application/json' });
+  const a = el('a', { href: URL.createObjectURL(blob), download: 'decisions.json' }); a.click();
+};
+save();
+</script>
+</html>

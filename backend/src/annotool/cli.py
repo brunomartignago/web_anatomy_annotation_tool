@@ -635,3 +635,145 @@ def serve(
         # uvicorn.run blocks, so open the page once the server has had a moment to start.
         threading.Timer(1.0, webbrowser.open, args=[url]).start()
     uvicorn.run(asgi_app, host=host, port=port, log_level="info")
+
+
+agent_app = typer.Typer(
+    help="Tools for the blind labeling agent (.claude/agents/page-labeler.md).",
+    no_args_is_help=True,
+)
+app.add_typer(agent_app, name="agent")
+
+
+def _data_dir() -> Path:
+    root = _find_repo_root()
+    if root is None:
+        raise _fail("can't find the repo's data/ folder. Run this inside the repo.")
+    return root / "data"
+
+
+def _load_default_taxonomy():
+    from annotool.taxonomy import load_taxonomy
+
+    path = _find_default_taxonomy()
+    if path is None:
+        raise _fail("no taxonomy found. Run this inside the repo.")
+    return load_taxonomy(path)
+
+
+@agent_app.command("prepare")
+def agent_prepare(
+    source: Annotated[str, typer.Argument(help="Project with the captured pages.")],
+    pages: Annotated[list[str], typer.Argument(help="Page ids to copy.")],
+    to: Annotated[str, typer.Option(help="Blind project to create.")] = "agent-blind",
+) -> None:
+    """Copy screenshots to a separate project, without the DOM or any existing labels."""
+    from annotool.agent import prepare
+
+    try:
+        folders = prepare(_data_dir(), source, pages, to)
+    except (ValueError, OSError) as exc:
+        raise _fail(str(exc)) from exc
+    for folder in folders:
+        typer.echo(str(folder))
+
+
+@agent_app.command("view")
+def agent_view(
+    folder: Annotated[Path, typer.Argument(exists=True, file_okay=False, help="Page folder.")],
+    out: Annotated[Path, typer.Option(help="PNG to write.")],
+    region: Annotated[str, typer.Option(help="x,y,w,h in page pixels.")] = "0,0,960,700",
+    scale: Annotated[float, typer.Option(min=0.1, max=6)] = 2.0,
+    boxes: Annotated[
+        Literal["none", "labels", "submitted"],
+        typer.Option(help="Draw the boxes in labels.json, or the tightened submitted ones."),
+    ] = "none",
+) -> None:
+    """Render part of a page with rulers in page pixels, to read coordinates from."""
+    from annotool.agent import LABELS_NAME, render_view
+
+    drawn = []
+    try:
+        if boxes == "labels":
+            data = json.loads((folder / LABELS_NAME).read_text(encoding="utf-8"))
+            drawn = [tuple(b["bbox"]) for b in data["boxes"]]
+        elif boxes == "submitted":
+            data = json.loads((folder / "annotations.json").read_text(encoding="utf-8"))
+            drawn = [tuple(b["bbox"]) for b in data["annotations"]]
+        x, y, w, h = (float(v) for v in region.split(","))
+        out.parent.mkdir(parents=True, exist_ok=True)
+        render_view(folder / "page.png", (x, y, w, h), scale, drawn).save(out)
+    except (ValueError, KeyError, OSError) as exc:
+        raise _fail(str(exc)) from exc
+    typer.echo(str(out))
+
+
+@agent_app.command("submit")
+def agent_submit(
+    folder: Annotated[Path, typer.Argument(exists=True, file_okay=False, help="Page folder.")],
+) -> None:
+    """Check labels.json, fit the text boxes to the pixels and write annotations.json."""
+    from annotool.agent import LABELS_NAME, InvalidLabels, moved, submit
+
+    try:
+        page = submit(folder, _load_default_taxonomy())
+    except InvalidLabels as exc:
+        raise _fail(f"labels.json has {len(exc.errors)} problem(s):\n{exc}") from exc
+    except OSError as exc:
+        raise _fail(str(exc)) from exc
+    typer.echo(f"{folder.name}: {len(page.annotations)} boxes submitted")
+    given = json.loads((folder / LABELS_NAME).read_text(encoding="utf-8"))["boxes"]
+    for i, (before, after) in enumerate(zip(given, page.annotations, strict=True)):
+        if (distance := moved(tuple(before["bbox"]), after.bbox)) > 5:
+            typer.echo(f"  box {i} ({before.get('name', '')}) was adjusted by {distance:.0f} px")
+
+
+review_app = typer.Typer(
+    help="Settle the differences between the blind agent and the suggesters.",
+    no_args_is_help=True,
+)
+app.add_typer(review_app, name="review")
+
+
+@review_app.command("build")
+def review_build(
+    source: Annotated[str, typer.Argument(help="Project with the captured pages (dom.json).")],
+    blind: Annotated[str, typer.Option(help="Project the agent labeled.")] = "agent-blind",
+    advice: Annotated[
+        Path | None,
+        typer.Option(help='JSON with recommended answers: {question key: {"answer", "why"}}.'),
+    ] = None,
+) -> None:
+    """Compare agent and suggesters, print the numbers and write a review page to answer."""
+    from annotool.project import project_dir
+    from annotool.review import build_review
+    from annotool.suggest import default_suggesters
+
+    data_dir, tax = _data_dir(), _load_default_taxonomy()
+    try:
+        out = project_dir(data_dir, blind) / "review"
+        hints = json.loads(advice.read_text(encoding="utf-8")) if advice else {}
+        report = build_review(data_dir, source, blind, out, tax, default_suggesters(tax), hints)
+    except (ValueError, LookupError, OSError) as exc:
+        raise _fail(str(exc)) from exc
+    typer.echo(report)
+    typer.echo(f"\nReview page: {out / 'index.html'}")
+
+
+@review_app.command("apply")
+def review_apply(
+    decisions: Annotated[Path, typer.Argument(exists=True, help="decisions.json you downloaded.")],
+    to: Annotated[str, typer.Option(help="New project for the settled pages.")] = "reviewed",
+    blind: Annotated[str, typer.Option(help="Project the agent labeled.")] = "agent-blind",
+) -> None:
+    """Write the settled boxes to a new project, ready for `annotool serve`."""
+    from annotool.project import project_dir
+    from annotool.review import apply_decisions
+
+    data_dir = _data_dir()
+    try:
+        answers = json.loads(decisions.read_text(encoding="utf-8"))
+        folder = project_dir(data_dir, blind) / "review"
+        counts = apply_decisions(data_dir, folder, answers, to, _load_default_taxonomy())
+    except (ValueError, KeyError, LookupError, OSError) as exc:
+        raise _fail(str(exc)) from exc
+    typer.echo(f"{to}: " + ", ".join(f"{n} {status}" for status, n in sorted(counts.items())))

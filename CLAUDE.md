@@ -36,6 +36,9 @@ cd frontend; pnpm install; pnpm dev; pnpm test; pnpm lint; pnpm build; pnpm gen:
 uv run annotool serve --project legacy    # backend + built frontend (frontend/dist)
 uv run annotool suggest <project> [--page <id>] [--only dom] [--dry-run]
 uv run annotool eval <project> [--page <id>] [--markdown]   # suggestions vs hand-made boxes
+uv run annotool agent prepare <project> <page_id>... --to agent-blind   # then use the page-labeler agent
+uv run annotool review build <project> [--advice <json>]   # blind agent vs suggester, writes review/index.html
+uv run annotool review apply <decisions.json> --to <new project>
 ```
 
 ## Non-negotiable rules
@@ -112,5 +115,12 @@ Form, Function, Component: the element axes. *Taxonomy* (attribute name) means t
   - **Capture gap:** CNN's section nav links (US, World…) are visible in page.png but missing from dom.json. The header's left block only has the menu button and logo, so dom_extract never saw them (shadow DOM or late render). It's a 1.3 capture issue, not a suggester issue.
   - **Eval ground truth:** `ground_truth` takes element boxes with source human/legacy that are accepted or edited. Suggested-then-accepted boxes are excluded because they're biased.
 - 4.2a capture-gap fix: CNN's nav links were missing for a different reason than the guess above (not shadow DOM or late render). They sit inside `nav.header__nav { display: contents; overflow: hidden }`. CSS ignores `overflow` on a box-less element, so the browser draws the links, but `dom_extract.js › childClip` used that element's 0×0 rect as a clip and dropped every descendant. Elements with `display: contents` or non-replaced `display: inline` no longer clip (an inline `<svg>` still does). Pages captured before this fix keep the gap until they're recaptured with `--recapture`. I ran the old and new extractor on the same live state of the 46 unblocked ua-check pages (Kayak redirected mid-run). Only CNN gained elements (+23, the 10 links plus "More"), and the suggester now proposes them as Link·Typo·Menu·Header. Shadow DOM and iframes still aren't walked (CNN has no shadow roots, and other pages weren't checked for them).
+- 4.2b (agent part): `.claude/agents/page-labeler.md` labels from the screenshot only, through `annotool agent prepare / view / submit` (`agent.py`). `suggest/compare.py` pairs boxes by geometry only, and `review.py` groups the differences into one self-contained HTML page. Results are in `docs/EVAL.md`.
+  - **Bruno's Amazon page** (`ua-check/www_amazon_com`) has 145 hand-drawn boxes and no labels, so it can check boxes but not labels. Never overwrite it or use it to write the agent's rules.
+  - **Reviewed boxes keep source `dom`/`llm`**, so `ground_truth` still leaves them out.
+  - **Tightening** (`agent.tighten`) gives up when a side keeps cutting through ink for 8 px. Before that, it inflated boxes on photos and dark icons.
+  - **New agent files** may only be picked up after a while or in a new session. The app's preview pane blocks local image files, so the crops are embedded.
+  - `uv` was missing from this PC on 2026-12-26. `backend/.venv/Scripts/` still works.
+- Data: `data/` is its own **private** git repo (https://github.com/brunomartignago/web_anatomy_annotation_data). Its `.gitignore` is an allow-list (JSON, YAML, legacy CSV/TXT), so screenshots can't be committed. Commit there after labeling.
 - GitHub: `origin` = https://github.com/brunomartignago/web_anatomy_annotation_tool (public). The repo name differs from the package/CLI name `annotool`, and that's intentional. Push to `main` after each committed roadmap item.
 <!-- Claude Code: append dated, one-line learnings here -->
