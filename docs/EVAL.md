@@ -64,12 +64,12 @@ Amazon also has 145 boxes that Bruno drew by hand earlier (no labels). They're t
 - **Template section is mostly missing.** The tool only knows Header and Footer, so it gave no section for 414 of the 527 shared elements. Columns are roadmap 4.3.
 - **The agent's 74% on Amazon is mostly a rule difference.** Bruno drew picture and caption as one box there, and whole carousel slides as one box. On CNN he drew image and title separately, and the agent was told the CNN rule. Bruno has since confirmed the CNN rule (two boxes), so his Amazon boxes for product tiles and slides don't follow the current rule.
 
-## Proposed changes (1 applied, 2 and 3 not)
+## Proposed changes (1 and 2 applied, 3 not)
 1. **One box per element.** Done, see below.
-2. **Links inside a `<header>` or `<footer>` are Menu.** Against the reviewed labels it fixes 29 boxes and breaks 3. Also matching class names reaches many more (112 fixed, 23 broken, measured before the review), so that needs geometry (4.3) first.
+2. **Links in the header and footer are Menu.** Done, using the detected sections. See [Header and footer links are Menu](#header-and-footer-links-are-menu-26-december-2026).
 3. **Elements with a "button" or "btn" class are Button.** Against the reviewed labels it fixes 14 boxes and breaks 7, so it needs a visual check (does it have a fill or border?), which `dom.json` doesn't record yet.
 
-Card and Banner can't be fixed from class names: they matched 0 of 43 and 10 of 40. The agent is the better source for Component until 4.3.
+Card and Banner can't be fixed from class names: they matched 0 of 43 and 10 of 40. The agent is the better source for Component in the body.
 
 ## One box per element (26 December 2026)
 The DOM suggester now leaves one box per element (`dom.py › _untangle`):
@@ -109,6 +109,18 @@ Each set of new pages was scored once with committed rules, before anyone had lo
 - **Other known errors:** a carousel title with its arrows is read as two columns (BBC), and IBM's column numbers are off by one where the first column holds only a title. Sub-headers aren't detected.
 - **The reviewed labels were updated to the new rule.** In the `reviewed` project, 88 elements on USA.gov (64), Netflix (12) and NPS (12) went from Column 0 to Column 1–4 on 2026-12-26. Only the section label changed, its source is now `rule`, and the blind agent gives the same label for all 88. Bruno checked all 88 the same day and found no mistakes. The review results at the top of this page predate this, and re-running `review apply` doesn't include it.
 - The agent is the only reference here. Bruno hasn't reviewed these sections.
+
+## Header and footer links are Menu (26 December 2026)
+The rule suggester gives links in a detected header or footer the Component Menu (`web-ui.yaml › rules.sections.components`, confidence 0.7). A more specific hint, such as a search form, still wins.
+
+| Pages | Component right, before | After | Fixed / broken |
+|---|---|---|---|
+| 5 reviewed pages | 284/546 (52%) | 390/546 (71%) | 109 / 3 |
+| **3 new pages: White House, Crunchbase, Thumbtack** | **164/335 (49%)** | **201/335 (60%)** | 41 / 4 |
+
+- Both versions were scored on the same new pages, and the rule was committed before their results were seen. The labels on those pages come from the blind agent alone.
+- The gain depends on the page. Thumbtack went from 38% to 67%, Crunchbase from 50% to 53%, and White House lost one (45 to 44 of 70), because its links were already Menu.
+- **What's left is in the body:** 119 of the 134 remaining mistakes on the new pages. Mostly Card, List item, Banner, Carousel and Tab, which the tool confuses with each other or leaves Blank.
 
 ## Limits
 - Five pages, and both labelers were built by the same AI, so they can share mistakes. The 30 spot checks are the only test of that.

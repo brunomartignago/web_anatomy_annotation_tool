@@ -119,6 +119,8 @@ Decisions only Bruno can make are marked **🟡 DECIDE**. Claude Code should sto
   - Decided 2026-12-26: widths are measured against the **content area**, not the page.
   - ✅ Done in `suggest/rules.py`, except sub-headers. It agrees with a blind agent on 83% of elements on six unseen pages. See [`docs/EVAL.md`](EVAL.md).
   - Decided 2026-12-26: when a column has columns inside it, only the **outer** ones are numbered.
+- [x] **4.3b Header and footer links are Menu** (proposed in the 4.2b review, needed 4.3's sections)
+  - ✅ Component right went from 52% to 71% on the reviewed pages and from 49% to 60% on three unseen pages. See [`docs/EVAL.md`](EVAL.md).
 - [ ] **4.4 Prior suggester**
   - Build co-occurrence tables from accepted boxes in the project. Fill in missing attributes and re-rank the presets per project.
 - [ ] **4.5 Review mode**

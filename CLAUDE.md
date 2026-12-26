@@ -129,6 +129,7 @@ Form, Function, Component: the element axes. *Taxonomy* (attribute name) means t
   - **`reviewed` was relabeled** to the content-area rule on 2026-12-26 (88 section labels, source `rule`). Re-running `review apply` doesn't include that.
   - **A person's section wins** over an overlapping proposal, and `inheritance.ts` lets `rule` labels follow a corrected section.
   - **Testing:** the blind sections are in `sections-known` and `sections-unseen{,-2,-3}`. All 19 pages have now been looked at, so use new ones next time. Compare old and new rules on the *same* new pages: the scores vary a lot from page to page.
+- 4.3b: the Menu rule lives in `web-ui.yaml › rules.sections.components` (section + Function → Component), and `suggest/rules.py` applies it. `menu-unseen` (White House, Crunchbase, Thumbtack) has full blind labels and has now been looked at.
 - Data: `data/` is its own **private** git repo (https://github.com/brunomartignago/web_anatomy_annotation_data). Its `.gitignore` is an allow-list (JSON, YAML, legacy CSV/TXT), so screenshots can't be committed. Commit there after labeling.
 - GitHub: `origin` = https://github.com/brunomartignago/web_anatomy_annotation_tool (public). The repo name differs from the package/CLI name `annotool`, and that's intentional. Push to `main` after each committed roadmap item.
 <!-- Claude Code: append dated, one-line learnings here -->
