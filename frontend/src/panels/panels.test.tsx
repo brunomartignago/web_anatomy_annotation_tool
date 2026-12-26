@@ -218,3 +218,40 @@ describe('BoxList', () => {
     expect(screen.queryByRole('button', { name: /Section 2/ })).not.toBeInTheDocument()
   })
 })
+
+describe('reviewing suggestions (4.5)', () => {
+  const suggested = (id: string, sure: number): Annotation => ({
+    ...box(id, { Form: 'Typo', Taxonomy: 'Header' }),
+    source: 'dom',
+    status: 'suggested',
+    label_sources: { Form: 'dom', Taxonomy: 'human' },
+    confidence: { Form: sure },
+  })
+  beforeEach(() => {
+    useAppStore.setState(initialState)
+    load([suggested('sure', 0.85), box('mine', {}), suggested('unsure', 0.4)])
+  })
+
+  it('"To review" lists only suggestions, least sure first', async () => {
+    render(<BoxList attributeIds={IDS} />)
+    await userEvent.click(screen.getByRole('button', { name: /To review 2/ }))
+    const rows = within(screen.getByLabelText('Box list')).getAllByRole('button')
+    expect(rows.map((r) => r.getAttribute('data-box-id'))).toEqual(['unsure', 'sure'])
+    expect(rows[0]).toHaveTextContent('40%')
+  })
+
+  it('shows how sure each label of a suggestion is', () => {
+    store().select(['unsure'])
+    render(<LabelPanel attributes={ATTRIBUTES} />)
+    expect(screen.getByRole('group', { name: 'Form' })).toHaveTextContent('40% sure')
+    // A label you set yourself has no percentage.
+    expect(screen.getByRole('group', { name: 'Template section' })).not.toHaveTextContent('sure')
+  })
+  it('says which label a suggestion is missing', () => {
+    load([{ ...suggested('partial', 0.4), labels: { Form: 'Typo' } }])
+    store().select(['partial'])
+    render(<LabelPanel attributes={ATTRIBUTES} />)
+    expect(screen.getByRole('group', { name: 'Template section' })).toHaveTextContent('missing')
+    expect(screen.getByRole('group', { name: 'Form' })).not.toHaveTextContent('missing')
+  })
+})

@@ -3,6 +3,8 @@ import { useShallow } from 'zustand/react/shallow'
 
 import type { Annotation } from '../api/annotation'
 import type { TaxonomyAttribute } from '../api/types'
+import { isContainer } from '../editor/inheritance'
+import { labelCertainty } from '../editor/review'
 import { useAppStore } from '../state/store'
 import type { BoxKind } from '../state/store'
 import { labelState } from './labels'
@@ -30,6 +32,8 @@ export function LabelPanel({
   )
   const { setLabel } = useAppStore.getState()
   const count = selectedIds.length
+  const only = count === 1 ? boxes.find((b) => b.id === selectedIds[0]) : undefined
+  const reviewed = only?.status === 'suggested' ? only : undefined
   const pickerLabel = attributes.find((a) => a.id === picker)?.label
   const panelRef = useRef<HTMLElement>(null)
 
@@ -63,6 +67,8 @@ export function LabelPanel({
         )
         const active = picker === attribute.id
         const hotkey = hotkeys[attribute.id]
+        // On a suggestion being reviewed: how sure the tool is of this label.
+        const sure = reviewed ? labelCertainty(reviewed, attribute.id) : null
         return (
           <fieldset
             key={attribute.id}
@@ -80,6 +86,19 @@ export function LabelPanel({
                 </kbd>
               )}
               {state.kind === 'mixed' && <span className="labels__mixed">mixed</span>}
+              {sure !== null && (
+                <span className="labels__sure" title="How sure the tool is of this label">
+                  {Math.round(sure * 100)}% sure
+                </span>
+              )}
+              {reviewed && !isContainer(reviewed) && labeled === 0 && (
+                <span
+                  className="labels__sure is-missing"
+                  title="The tool has no suggestion for this one: pick a value before accepting"
+                >
+                  missing
+                </span>
+              )}
               {allInherited && (
                 <span
                   className="labels__inherited"

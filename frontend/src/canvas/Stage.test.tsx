@@ -536,7 +536,7 @@ describe('Stage parity with the legacy tool', () => {
     expect(store().tool).toBe('draw')
   })
 
-  it('draws sections first, dashed, tagged with the value they pass on', () => {
+  it('draws sections first, tagged with the value they pass on', () => {
     useAppStore.setState({
       taxonomy: {
         id: 'web-ui',
@@ -562,7 +562,7 @@ describe('Stage parity with the legacy tool', () => {
     const groups = [...container.querySelectorAll('[data-box-id]')]
     expect(groups[0].getAttribute('data-kind')).toBe('section') // under the boxes inside it
     const rect = groups[0].querySelector('rect')!
-    expect(rect.getAttribute('stroke-dasharray')).toBe('8 4')
+    expect(rect.getAttribute('stroke-dasharray')).toBeNull() // dashed means: not reviewed yet
     expect(groups[0].querySelector('text')).toHaveTextContent('4 Header')
     // Box c inherited Header, but only the section's tag names it.
     const c = container.querySelector('[data-box-id="c"]')!
@@ -575,6 +575,121 @@ describe('Stage parity with the legacy tool', () => {
       fireEvent.pointerMove(getByLabelText('Page canvas'), { clientX: 100, clientY: 50 })
     })
     expect(getByLabelText('Cursor position')).toHaveTextContent('x 200 · y 100') // zoom 0.5
+  })
+})
+
+// Review mode (4.5)
+describe('Stage review mode', () => {
+  const suggested = (id: string, y: number, sure: number): Annotation => ({
+    ...box(id, y, COMPLETE),
+    source: 'dom',
+    status: 'suggested',
+    label_sources: { Form: 'dom', Function: 'dom', Component: 'dom', Taxonomy: 'rule' },
+    confidence: { Form: 0.9, Function: 0.9, Component: sure, Taxonomy: 0.9 },
+  })
+  const store = () => useAppStore.getState()
+  const status = (id: string) =>
+    store().page!.annotations.annotations.find((b) => b.id === id)?.status
+  const press = (key: string, extra = {}, target: Element | Window = window) =>
+    act(() => {
+      fireEvent.keyDown(target, { key, ...extra })
+    })
+  const dash = (root: HTMLElement, id: string) =>
+    root.querySelector(`[data-box-id="${id}"] rect`)?.getAttribute('stroke-dasharray')
+
+  beforeEach(() => {
+    useAppStore.setState({ ...initialState, project: 'demo' })
+    const annotations = [
+      box('mine', 100, COMPLETE),
+      suggested('sure', 200, 0.8),
+      suggested('unsure', 300, 0.4),
+      suggested('mid', 400, 0.6),
+    ]
+    store().pageLoaded('tall', { ...PAGE, annotations: { ...PAGE.annotations, annotations } })
+  })
+
+  it('draws suggestions dashed until they are accepted', () => {
+    const { container } = render(<StoreStage />)
+    expect(dash(container, 'mine')).toBeNull()
+    expect(dash(container, 'sure')).toBe('6 4')
+    act(() => store().select(['sure']))
+    press('Enter')
+    expect(status('sure')).toBe('accepted')
+    expect(dash(container, 'sure')).toBeNull()
+  })
+
+  it('Tab goes to the least sure, Enter accepts and goes on, Backspace rejects', () => {
+    const { container, getByRole } = render(<StoreStage />)
+    expect(getByRole('status')).toHaveTextContent('4 boxes · 3 to review')
+    press('Tab')
+    expect(store().selectedIds).toEqual(['unsure'])
+    press('Tab', { shiftKey: true }) // backwards, wrapping
+    expect(store().selectedIds).toEqual(['sure'])
+    press('Tab')
+    press('Enter')
+    expect(status('unsure')).toBe('accepted')
+    expect(store().selectedIds).toEqual(['mid'])
+    press('Backspace')
+    expect(status('mid')).toBe('rejected')
+    expect(store().selectedIds).toEqual(['sure'])
+    expect(container.querySelector('[data-box-id="mid"]')).toBeNull() // gone from the canvas
+    expect(getByRole('status')).toHaveTextContent('3 boxes · 1 to review')
+    press('z', { ctrlKey: true })
+    expect(container.querySelector('[data-box-id="mid"]')).not.toBeNull()
+  })
+
+  it('a rejected box can no longer be clicked', () => {
+    const { getByLabelText } = render(<StoreStage />)
+    act(() => {
+      store().setTool('select')
+      store().select(['mid'])
+    })
+    press('Backspace')
+    act(() => store().select([]))
+    const at = { clientX: 50, clientY: 210, button: 0 } // y 420 on the page, zoom 0.5
+    act(() => {
+      fireEvent.pointerDown(getByLabelText('Page canvas'), at)
+      fireEvent.pointerUp(getByLabelText('Page canvas'), at)
+    })
+    expect(store().selectedIds).toEqual([])
+  })
+
+  it('holding Enter down accepts one box, not the page', () => {
+    render(<StoreStage />)
+    press('Tab')
+    press('Enter')
+    press('Enter', { repeat: true })
+    press('Enter', { repeat: true })
+    expect(['unsure', 'mid', 'sure'].map(status)).toEqual(['accepted', 'suggested', 'suggested'])
+  })
+
+  it('Backspace still deletes your own boxes; the cheat sheet keeps its Enter', () => {
+    render(<StoreStage />)
+    act(() => store().select(['mine']))
+    press('Backspace')
+    expect(status('mine')).toBeUndefined()
+    act(() => {
+      store().select(['sure'])
+      store().setCheatSheet(true)
+    })
+    press('Enter')
+    expect(status('sure')).toBe('suggested')
+  })
+
+  it('has buttons too, and Enter accepts even when one has the focus', async () => {
+    const { getByRole, queryByRole } = render(<StoreStage />)
+    expect(getByRole('button', { name: 'Reject' })).toBeDisabled()
+    await userEvent.click(getByRole('button', { name: 'Review' }))
+    expect(store().selectedIds).toEqual(['unsure'])
+    await userEvent.click(getByRole('button', { name: 'Accept' }))
+    expect(status('unsure')).toBe('accepted')
+    await userEvent.keyboard('{Enter}') // the Accept button is focused: one box, not two
+    expect(['mid', 'sure'].map(status)).toEqual(['accepted', 'suggested'])
+    await userEvent.click(getByRole('button', { name: 'Reject' }))
+    expect(status('sure')).toBe('rejected')
+    expect(queryByRole('button', { name: 'Reject' })).toBeNull() // nothing left to review
+    press('Tab') // and Tab is "next box that needs labels" again
+    expect(store().selectedIds).toEqual([])
   })
 })
 

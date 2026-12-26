@@ -253,7 +253,7 @@ function PageList(props: {
   return (
     <ul className="pages" aria-label="Pages">
       {props.pages.map((page) => {
-        const { boxes, complete } = page.progress
+        const { boxes, complete, suggested } = page.progress
         return (
           <li key={page.id}>
             <button
@@ -265,6 +265,7 @@ function PageList(props: {
               <span className="pages__id">{page.id}</span>
               <span className="pages__progress">
                 {page.blocked ? 'blocked' : `${complete}/${boxes} boxes complete`}
+                {suggested > 0 && ` · ${suggested} to review`}
               </span>
             </button>
           </li>

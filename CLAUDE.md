@@ -130,6 +130,12 @@ Form, Function, Component: the element axes. *Taxonomy* (attribute name) means t
   - **A person's section wins** over an overlapping proposal, and `inheritance.ts` lets `rule` labels follow a corrected section.
   - **Testing:** the blind sections are in `sections-known` and `sections-unseen{,-2,-3}`. All 19 pages have now been looked at, so use new ones next time. Compare old and new rules on the *same* new pages: the scores vary a lot from page to page.
 - 4.3b: the Menu rule lives in `web-ui.yaml › rules.sections.components` (section + Function → Component), and `suggest/rules.py` applies it. `menu-unseen` (White House, Crunchbase, Thumbtack) has full blind labels and has now been looked at.
+- 4.5: `editor/review.ts` holds the order: a box is as sure as its least sure label, and a missing label counts as 0. Sections are reviewed in the same queue.
+  - **Dashed now means "not reviewed yet"**. Sections used to be dashed; they're told apart by colour and name tag.
+  - **Backspace** rejects a suggestion (it stays in the file, hidden, so Suggest won't propose it again) and deletes your own boxes. Delete/X always deletes, so Suggest can propose that box again.
+  - **`reviewPlace`** remembers where the box was in the queue, because fixing a label changes its sureness.
+  - **Reviewed suggestions are final:** Suggest and corrected sections no longer change their labels, only fill empty ones.
+  - Holding Enter down accepts one box. Enter does accept a box with a missing label; the label panel says "missing".
 - Data: `data/` is its own **private** git repo (https://github.com/brunomartignago/web_anatomy_annotation_data). Its `.gitignore` is an allow-list (JSON, YAML, legacy CSV/TXT), so screenshots can't be committed. Commit there after labeling.
 - GitHub: `origin` = https://github.com/brunomartignago/web_anatomy_annotation_tool (public). The repo name differs from the package/CLI name `annotool`, and that's intentional. Push to `main` after each committed roadmap item.
 <!-- Claude Code: append dated, one-line learnings here -->

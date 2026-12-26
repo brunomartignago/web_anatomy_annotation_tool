@@ -12,6 +12,8 @@ import { edit, emptyHistory, redo as redoStep, undo as undoStep } from '../edito
 import type { History } from '../editor/history'
 import { newUlid } from '../editor/ids'
 import { applyInheritance } from '../editor/inheritance'
+import { isSuggested, nextToReview, placeOf } from '../editor/review'
+import type { ReviewPlace } from '../editor/review'
 import type { KeymapPreset } from '../keyboard/keymap'
 import { applyLabel } from '../panels/labels'
 
@@ -47,6 +49,8 @@ export interface AppState {
   savedVersion: number
   saveState: SaveState
   saveError: string | null
+  /** Where the review was when its box was selected: fixing a label changes its place. */
+  reviewPlace: ReviewPlace | null
   /** A request for the canvas to scroll a box into view (the nonce repeats requests). */
   focus: { id: string; nonce: number } | null
   /** Attribute whose keyboard picker is open (its hotkey was pressed), if any. */
@@ -83,6 +87,12 @@ export interface AppState {
   /** Move or resize boxes (id → new bbox) as one undo step; inheritance follows. */
   setBBoxes: (changes: Record<string, BBox>) => void
   deleteSelected: () => void
+  /** Review mode (4.5): select the next (or previous) suggestion, least sure first. */
+  stepReview: (attributeIds: string[], direction: 1 | -1) => boolean
+  /** Accept the selected suggestions and go to the next one. False: nothing to review. */
+  acceptAndNext: (attributeIds: string[]) => boolean
+  /** Reject the selected suggestions and go on. False: none are selected. */
+  rejectAndNext: (attributeIds: string[]) => boolean
   /** Set (or with null, remove) one attribute on every selected box, as one undo step. */
   setLabel: (attrId: string, value: string | null) => void
   /** Set several attributes at once (a preset) on every selected box, as one undo step. */
@@ -116,6 +126,7 @@ const editingReset = {
   savedVersion: 0,
   saveState: 'saved' as SaveState,
   saveError: null,
+  reviewPlace: null as ReviewPlace | null,
   focus: null as { id: string; nonce: number } | null,
 }
 
@@ -208,6 +219,55 @@ export const useAppStore = create<AppState>()(
         const ids = new Set(result.doc.annotations.map((a) => a.id))
         s.selectedIds = s.selectedIds.filter((id) => ids.has(id))
       })
+    }
+
+    /** Where the review is now: the selected box, at the place it had when it was reached. */
+    const currentPlace = (attributeIds: string[]): ReviewPlace | null => {
+      const { page, selectedIds, reviewPlace } = get()
+      if (!page || selectedIds.length === 0) return null
+      if (selectedIds.length === 1 && reviewPlace?.id === selectedIds[0]) return reviewPlace
+      const boxes = page.annotations.annotations
+      return placeOf(boxes, attributeIds, selectedIds[selectedIds.length - 1])
+    }
+
+    const goToReview = (attributeIds: string[], from: ReviewPlace | null, direction: 1 | -1) => {
+      const boxes = get().page?.annotations.annotations ?? []
+      const next = nextToReview(boxes, attributeIds, from, direction)
+      if (!next) return false
+      set((s) => {
+        s.selectedIds = [next.id]
+        s.reviewPlace = next
+        s.focus = { id: next.id, nonce: (s.focus?.nonce ?? 0) + 1 }
+      })
+      return true
+    }
+
+    /** Give the selected suggestions a verdict, then go to the next one. */
+    const review = (attributeIds: string[], status: 'accepted' | 'rejected') => {
+      const { page, selectedIds } = get()
+      if (!page) return false
+      const chosen = new Set(selectedIds)
+      const waiting = page.annotations.annotations.filter(isSuggested)
+      const judged = waiting.some((b) => chosen.has(b.id))
+      if (status === 'rejected' ? !judged : waiting.length === 0) return false
+      const from = currentPlace(attributeIds)
+      if (judged) {
+        const now = new Date().toISOString()
+        editDoc((doc) => {
+          for (const box of doc.annotations) {
+            if (!chosen.has(box.id) || box.status !== 'suggested') continue
+            box.status = status
+            box.updated_at = now
+          }
+        })
+      }
+      if (!goToReview(attributeIds, from, 1)) {
+        set((s) => {
+          s.selectedIds = []
+          s.notice = 'All suggestions on this page are reviewed. Press ] for the next page.'
+        })
+      }
+      return true
     }
 
     return {
@@ -356,6 +416,11 @@ export const useAppStore = create<AppState>()(
           doc.annotations = doc.annotations.filter((a) => !selected.has(a.id))
         }, [])
       },
+
+      stepReview: (attributeIds, direction) =>
+        goToReview(attributeIds, currentPlace(attributeIds), direction),
+      acceptAndNext: (attributeIds) => review(attributeIds, 'accepted'),
+      rejectAndNext: (attributeIds) => review(attributeIds, 'rejected'),
 
       setLabel: (attrId, value) => {
         const selected = new Set(get().selectedIds)

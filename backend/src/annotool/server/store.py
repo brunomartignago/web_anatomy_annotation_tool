@@ -82,14 +82,15 @@ class Progress(BaseModel):
     """Counts of the boxes to label on one page: element boxes that aren't rejected.
 
     Section and component boxes are containers that pass labels on to the boxes inside
-    them, not work to label, so they're left out like rejected boxes.
+    them, not work to label, so they're left out like rejected boxes. `suggested` does count
+    them: a suggested section has to be reviewed too.
     """
 
     boxes: int = 0
     empty: int = 0  # no attribute labeled
     partial: int = 0
     complete: int = 0  # every taxonomy attribute labeled
-    suggested: int = 0  # still waiting for review (status `suggested`)
+    suggested: int = 0  # still waiting for review, of any kind
     labeled: dict[str, int] = {}  # attribute id -> boxes that have it
 
 
@@ -103,12 +104,12 @@ def completeness(labels: dict[str, str], attribute_ids: list[str]) -> Completene
 def page_progress(page: PageFile | None, attribute_ids: list[str]) -> Progress:
     progress = Progress(labeled=dict.fromkeys(attribute_ids, 0))
     for box in page.annotations if page else []:
+        progress.suggested += box.status == "suggested"
         if box.status == "rejected" or box.kind != "element":
             continue
         progress.boxes += 1
         state = completeness(box.labels, attribute_ids)
         setattr(progress, state, getattr(progress, state) + 1)
-        progress.suggested += box.status == "suggested"
         for a in attribute_ids:
             progress.labeled[a] += bool(box.labels.get(a))
     return progress

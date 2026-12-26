@@ -5,7 +5,7 @@
 // component box that contains it (by the box's centre) and has that attribute set.
 // Inherited values carry `label_sources[attr] = 'inherited'`; a value from any other
 // source (human, legacy, preset, a suggester…) is never touched, with one exception: a
-// `rule` label was itself read from a section, so it follows when that section is changed.
+// `rule` label on a box nobody has reviewed yet was itself read from a section, so it follows when that section is changed.
 //
 // Runs inside the edit that changed something, so a section relabel and all the children
 // that follow it are one undo step. It never runs on load, so opening a page changes nothing.
@@ -52,7 +52,10 @@ export function applyInheritance(doc: Draft<PageAnnotationFileV1>, inheritable: 
       const provider = around.find((c) => c.labels[attr])
       const own = Boolean(box.labels[attr]) && source !== 'inherited'
       const follows =
-        source === 'rule' && provider !== undefined && provider.labels[attr] !== box.labels[attr]
+        source === 'rule' &&
+        // Once a person has reviewed a suggested box, its labels are theirs.
+        (box.status === 'suggested' || box.source === 'human') &&
+        provider !== undefined && provider.labels[attr] !== box.labels[attr]
       if (own && !follows) continue
       if (provider) {
         const value = provider.labels[attr]

@@ -125,6 +125,27 @@ def test_a_human_label_is_never_overwritten(taxonomy, source):
     assert (report.kept_human, report.labels_set) == (1, 1)
 
 
+@pytest.mark.parametrize("status", ["accepted", "edited"])
+def test_a_reviewed_suggestion_is_final(taxonomy, status):
+    def box(source, status):
+        return _box(
+            "a",
+            source=source,
+            status=status,
+            labels={"Form": "Typo"},
+            label_sources={"Form": "dom"},
+            confidence={"Form": 0.4},
+        )
+
+    surer = [LabelBox("a", {"Form": "Image", "Function": "Text"}, {"Form": 0.9, "Function": 0.9})]
+    page, report = merge(_page(box("dom", status)), surer, "rule", taxonomy, NOW)
+    assert _get(page, "a").labels == {"Form": "Typo", "Function": "Text"}  # empty ones are filled
+    assert report.kept_human == 1
+    # On a box a person drew, a suggested label hasn't been reviewed: it can still improve.
+    page, _ = merge(_page(box("human", "accepted")), surer, "rule", taxonomy, NOW)
+    assert _get(page, "a").labels["Form"] == "Image"
+
+
 def test_between_suggesters_higher_confidence_wins_and_ties_go_to_the_later(taxonomy):
     def dom_box():
         return _box(

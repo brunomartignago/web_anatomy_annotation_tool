@@ -499,13 +499,14 @@ body {
 
 .filters {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.25rem;
   margin-bottom: 0.5rem;
 }
 
 .filters__button {
-  flex: 1;
-  padding: 0.2rem 0;
+  flex: 1 0 auto;
+  padding: 0.2rem 0.3rem;
   border: 1px solid var(--border);
   border-radius: 3px;
   background: none;
@@ -613,6 +614,24 @@ body {
   white-space: nowrap;
 }
 
+.boxes__sure {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-dim);
+  font-size: 0.7rem;
+}
+
+.labels__sure.is-missing {
+  color: #fbbf24;
+}
+
+.labels__sure {
+  margin-left: 0.4rem;
+  color: var(--text-dim);
+  font-size: 0.7rem;
+  font-weight: normal;
+}
+
 .boxes__summary.is-empty {
   color: var(--text-dim);
   font-style: italic;
@@ -680,6 +699,7 @@ body {
 
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
   padding: 0.35rem 0.75rem;

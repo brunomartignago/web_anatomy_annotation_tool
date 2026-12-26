@@ -19,6 +19,7 @@ import {
 } from '../editor/geometry'
 import type { Handle } from '../editor/geometry'
 import { isContainer } from '../editor/inheritance'
+import { isSuggested } from '../editor/review'
 import { nextIncomplete, presetSummary } from '../panels/labels'
 import { useAppStore } from '../state/store'
 import type { SaveState, Tool } from '../state/store'
@@ -151,6 +152,9 @@ export function Stage({ project, pageId, page, attributeIds }: StageProps) {
     paintBoxes,
     selectSimilar,
     deleteSelected,
+    stepReview,
+    acceptAndNext,
+    rejectAndNext,
     undo,
     redo,
   } = useAppStore.getState()
@@ -169,7 +173,11 @@ export function Stage({ project, pageId, page, attributeIds }: StageProps) {
   const { width: pageWidth, height: pageHeight } = page.annotations.page
   const stripHeight = page.strips.height
   const boxes = page.annotations.annotations
+  /** Rejected suggestions stay in the file, but can't be seen or clicked. */
+  const live = useMemo(() => boxes.filter((b) => b.status !== 'rejected'), [boxes])
   const selected = useMemo(() => new Set(selectedIds), [selectedIds])
+  const waiting = useMemo(() => boxes.filter(isSuggested), [boxes])
+  const canJudge = waiting.some((b) => selected.has(b.id))
   const taxonomy = useAppStore((s) => s.taxonomy)
   const inheritable = useMemo(
     () => (taxonomy?.attributes ?? []).filter((a) => a.inherit_from_parent).map((a) => a.id),
@@ -289,8 +297,10 @@ export function Stage({ project, pageId, page, attributeIds }: StageProps) {
         event.preventDefault() // not the browser's "Save page as…"
         void saveNow()
       } else if (key === 'tab' && !modifier && !event.altKey) {
-        // v2's "next unannotated": Tab / Shift+Tab select the next box that needs labels.
+        // Tab / Shift+Tab: the next suggestion to review, least sure first (4.5). Without
+        // suggestions, the next box that needs labels (v2's "next unannotated").
         event.preventDefault()
+        if (stepReview(attributeIds, event.shiftKey ? -1 : 1)) return
         const state = useAppStore.getState()
         const boxesNow = state.page?.annotations.annotations ?? []
         const id = nextIncomplete(
@@ -324,7 +334,17 @@ export function Stage({ project, pageId, page, attributeIds }: StageProps) {
         setTool('select')
       } else if (key === 'a' && event.shiftKey) {
         selectSimilar() // Shift+A
-      } else if (key === 'delete' || key === 'backspace' || key === 'x') {
+      } else if (key === 'enter') {
+        // Also when a button has the focus after a click: Enter always means "accept" here.
+        // Holding the key down must not accept a whole page.
+        const { cheatSheet, palette } = useAppStore.getState()
+        if (cheatSheet || palette) return
+        if (event.repeat || acceptAndNext(attributeIds)) event.preventDefault()
+      } else if (key === 'backspace') {
+        event.preventDefault()
+        // Rejects suggestions; on your own boxes it still deletes.
+        if (!event.repeat && !rejectAndNext(attributeIds)) deleteSelected()
+      } else if (key === 'delete' || key === 'x') {
         event.preventDefault()
         deleteSelected()
       } else if (key === 'escape') {
@@ -351,6 +371,9 @@ export function Stage({ project, pageId, page, attributeIds }: StageProps) {
     setTool,
     deleteSelected,
     selectSimilar,
+    stepReview,
+    acceptAndNext,
+    rejectAndNext,
     select,
     focusBox,
     undo,
@@ -381,8 +404,8 @@ export function Stage({ project, pageId, page, attributeIds }: StageProps) {
   const boxesToMove = (p: Point): string[] => {
     const ids = useAppStore.getState().selectedIds
     const chosen = new Set(ids)
-    if (hitTest(boxes.filter((b) => chosen.has(b.id)), p.x, p.y)) return ids
-    const hit = hitTest(boxes, p.x, p.y)
+    if (hitTest(live.filter((b) => chosen.has(b.id)), p.x, p.y)) return ids
+    const hit = hitTest(live, p.x, p.y)
     return hit ? [hit] : []
   }
 
@@ -442,7 +465,7 @@ export function Stage({ project, pageId, page, attributeIds }: StageProps) {
     if (!el) return
     const grabbed = paint ? null : handleUnder(p)
     if (grabbed) el.style.cursor = HANDLE_CURSORS[grabbed.handle]
-    else if (!paint && tool === 'select' && hitTest(boxes, p.x, p.y)) el.style.cursor = 'move'
+    else if (!paint && tool === 'select' && hitTest(live, p.x, p.y)) el.style.cursor = 'move'
     else el.style.cursor = ''
   }
 
@@ -483,7 +506,7 @@ export function Stage({ project, pageId, page, attributeIds }: StageProps) {
     const end = toPage(event)
     const isClick = Math.hypot(event.clientX - g.x, event.clientY - g.y) < CLICK_SLOP_PX
     const clickSelect = (shift: boolean) => {
-      const hit = hitTest(boxes, end.x, end.y)
+      const hit = hitTest(live, end.x, end.y)
       if (shift) {
         if (hit) select([hit], 'toggle')
       } else {
@@ -492,7 +515,7 @@ export function Stage({ project, pageId, page, attributeIds }: StageProps) {
     }
     if (g.kind === 'paint') {
       // Presets label elements: section and component boxes are never painted.
-      const paintable = boxes.filter((b) => !isContainer(b) && b.status !== 'rejected')
+      const paintable = live.filter((b) => !isContainer(b))
       if (isClick) {
         const hit = hitTest(paintable, end.x, end.y)
         if (hit) paintBoxes([hit])
@@ -512,7 +535,7 @@ export function Stage({ project, pageId, page, attributeIds }: StageProps) {
       clickSelect(g.shift)
     } else {
       const rect = rectFromDrag(g.start, end, page.annotations.page)
-      const ids = rect ? boxesInRect(boxes, rect) : []
+      const ids = rect ? boxesInRect(live, rect) : []
       select(ids, g.shift ? 'add' : 'replace')
     }
   }
@@ -535,7 +558,9 @@ export function Stage({ project, pageId, page, attributeIds }: StageProps) {
   const viewBottom = (view.scrollTop + view.height + OVERSCAN_PX) / zoom
   // Section and component boxes are drawn first, so the boxes inside them stay on top.
   const visibleBoxes = useMemo(() => {
-    const inView = boxesInView(boxes, viewTop, viewBottom)
+    const inView = boxesInView(boxes, viewTop, viewBottom).filter(
+      (i) => boxes[i].status !== 'rejected',
+    )
     return [
       ...inView.filter((i) => isContainer(boxes[i])),
       ...inView.filter((i) => !isContainer(boxes[i])),
@@ -622,6 +647,26 @@ export function Stage({ project, pageId, page, attributeIds }: StageProps) {
         >
           Delete
         </button>
+        {waiting.length > 0 && (
+          <>
+            <span className="toolbar__gap" />
+            <button
+              type="button"
+              title="Accept the selected suggestion and go to the next one, least sure first (Enter)"
+              onClick={() => acceptAndNext(attributeIds)}
+            >
+              {canJudge ? 'Accept' : 'Review'}
+            </button>
+            <button
+              type="button"
+              title="Reject the selected suggestion (Backspace)"
+              disabled={!canJudge}
+              onClick={() => rejectAndNext(attributeIds)}
+            >
+              Reject
+            </button>
+          </>
+        )}
         <span className="toolbar__gap" />
         <button
           type="button"
@@ -713,6 +758,7 @@ export function Stage({ project, pageId, page, attributeIds }: StageProps) {
                   data-box-id={box.id}
                   data-kind={box.kind}
                   data-selected={isSelected || undefined}
+                  data-status={box.status}
                 >
                   <rect
                     x={x * zoom}
@@ -722,7 +768,7 @@ export function Stage({ project, pageId, page, attributeIds }: StageProps) {
                     fill={isSelected ? 'rgba(79, 142, 247, 0.12)' : 'none'}
                     stroke={color}
                     strokeWidth={isSelected ? 3 : 2}
-                    strokeDasharray={container ? '8 4' : undefined}
+                    strokeDasharray={isSuggested(box) ? '6 4' : undefined}
                   />
                   <rect
                     x={x * zoom}
@@ -758,7 +804,8 @@ export function Stage({ project, pageId, page, attributeIds }: StageProps) {
       </div>
       <div className="stage__status" role="status">
         <span>
-          {Math.round(zoom * 100)}% · {boxes.length} boxes · {pageWidth}×{pageHeight} px
+          {Math.round(zoom * 100)}% · {live.length} boxes
+          {waiting.length > 0 && ` · ${waiting.length} to review`} · {pageWidth}×{pageHeight} px
         </span>
         <span className="stage__tool">
           {paint

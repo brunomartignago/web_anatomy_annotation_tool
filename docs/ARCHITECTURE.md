@@ -128,7 +128,7 @@ Counts Form·Function·Component co-occurrence across accepted boxes. It re-rank
 | Today (v2) | Target |
 |---|---|
 | Draw each box by hand | Boxes arrive pre-drawn from the DOM. Draw only what's missing. |
-| 4 picks per box | **Review mode**: Enter accepts the suggestion. Use 1–9 for a whole preset, or `f`/`n`/`c`/`t` then a letter to fix one attribute. |
+| 4 picks per box | **Review mode**: Tab goes to the least sure suggestion, Enter accepts it and goes on, Backspace rejects it. Use 1–9 for a whole preset, or `f`/`n`/`c`/`t` then a letter to fix one attribute. |
 | Taxonomy picked on every element | Draw or confirm about 5 section boxes per page, and every element inside inherits its section. |
 | Component picked on every element | Inherited from the parent component box (a link inside a Menu box gets Menu). |
 | Repeated cards and list items labeled one by one | **Select similar** (same DOM signature or size/row), then one keystroke labels them all. |

@@ -20,7 +20,7 @@ native browser scrolling (wheel, Shift+wheel), which needs no code of ours.
 | `Escape` deselects / cancels a draw | Same (cancels a drag in progress first). | ✅ |
 | `Delete` / `X` deletes the selection; toolbar Delete | Same, plus `Backspace` and a toolbar **Delete** button. | ✅ |
 | `Ctrl+Z` undo, `Ctrl+Shift+Z` redo, toolbar buttons, 60 steps | Same, plus `Ctrl+Y`; 200 steps stored as immer patches. The first undo now always does something (AUDIT #8). | ✅ |
-| `Tab` / `Shift+Tab`: next / previous unannotated box, wrapping, scrolls to it | Same (`panels/labels.ts › nextIncomplete`); rejected boxes are skipped. **Trade-off:** like v2, Tab no longer moves keyboard focus between buttons; keyboard access to every label arrives in 3.1. | ✅ |
+| `Tab` / `Shift+Tab`: next / previous unannotated box, wrapping, scrolls to it | Same (`panels/labels.ts › nextIncomplete`); rejected boxes are skipped. While suggestions wait for review, Tab goes through those first, least sure first (4.5). **Trade-off:** like v2, Tab no longer moves keyboard focus between buttons; keyboard access to every label arrives in 3.1. | ✅ |
 
 ## Labeling
 

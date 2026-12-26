@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import type { Annotation } from '../api/annotation'
 import { boxColor, completeness, containerColor } from '../canvas/geometry'
 import { isContainer } from '../editor/inheritance'
+import { certainty, isSuggested } from '../editor/review'
 import { useAppStore } from '../state/store'
 import { boxSummary, filterBoxes, filterCounts } from './labels'
 import type { BoxFilter } from './labels'
@@ -12,6 +13,7 @@ import type { BoxFilter } from './labels'
 const NO_BOXES: Annotation[] = []
 const FILTERS: { id: BoxFilter; label: string }[] = [
   { id: 'all', label: 'All' },
+  { id: 'review', label: 'To review' },
   { id: 'empty', label: 'Empty' },
   { id: 'partial', label: 'Partial' },
   { id: 'done', label: 'Done' },
@@ -107,6 +109,11 @@ export function BoxList({ attributeIds }: { attributeIds: string[] }) {
                   <span className={summary ? 'boxes__summary' : 'boxes__summary is-empty'}>
                     {summary || 'unlabeled'}
                   </span>
+                  {isSuggested(box) && (
+                    <span className="boxes__sure" title="How sure the tool is of its least sure label">
+                      {Math.round(certainty(box, attributeIds) * 100)}%
+                    </span>
+                  )}
                 </button>
               </li>
             )

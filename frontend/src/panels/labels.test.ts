@@ -123,7 +123,7 @@ describe('progress and filters', () => {
     expect(filterBoxes(boxes, IDS, 'empty')).toEqual([0])
     expect(filterBoxes(boxes, IDS, 'partial')).toEqual([1])
     expect(filterBoxes(boxes, IDS, 'done')).toEqual([2])
-    expect(filterCounts(boxes, IDS)).toEqual({ all: 3, elements: 3, empty: 1, partial: 1, done: 1 })
+    expect(filterCounts(boxes, IDS)).toEqual({ all: 3, review: 0, elements: 3, empty: 1, partial: 1, done: 1 })
   })
 
   it('Tab finds the next box that still needs labels, wrapping around (v2 parity)', () => {
@@ -153,7 +153,7 @@ describe('progress and filters', () => {
       box('todo', {}),
       box('done', { Form: 'Typo', Function: 'Text' }),
     ]
-    expect(filterCounts(list, IDS)).toEqual({ all: 4, elements: 2, empty: 1, partial: 0, done: 1 })
+    expect(filterCounts(list, IDS)).toEqual({ all: 4, review: 0, elements: 2, empty: 1, partial: 0, done: 1 })
     expect(filterBoxes(list, IDS, 'all')).toEqual([0, 1, 2, 3]) // containers still listed
     expect(filterBoxes(list, IDS, 'empty')).toEqual([2])
     expect(filterBoxes(list, IDS, 'partial')).toEqual([])

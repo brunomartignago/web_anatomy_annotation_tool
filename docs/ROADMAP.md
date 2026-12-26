@@ -123,12 +123,13 @@ Decisions only Bruno can make are marked **🟡 DECIDE**. Claude Code should sto
   - ✅ Component right went from 52% to 71% on the reviewed pages and from 49% to 60% on three unseen pages. See [`docs/EVAL.md`](EVAL.md).
 - [ ] **4.4 Prior suggester**
   - Build co-occurrence tables from accepted boxes in the project. Fill in missing attributes and re-rank the presets per project.
-- [ ] **4.5 Review mode**
-  - Suggested boxes are drawn dashed. Enter accepts the box and moves to the next one. Tab moves to the next lowest-confidence box. Backspace rejects. A filter shows only suggestions. Exports skip `suggested` and `rejected` boxes by default.
+- [x] **4.5 Review mode**
+  - Suggested boxes are drawn dashed. Enter accepts the box and moves to the next one. Tab moves to the next lowest-confidence box. Backspace rejects. A filter shows only suggestions.
 
 ## Phase 5: Research outputs (automates steps 4–7 of the method)
 
 - [ ] **5.1 Research CSV exporter**
+  - All exporters skip `suggested` and `rejected` boxes by default (moved here from 4.5).
   - Columns: page, page_type, section, form, function, component, width, height, x, y (bottom-left origin, as in Test 2), plus normalized versions (÷ page width/height).
 - [ ] **5.2 YOLO and COCO exporters**
   - Classes come from the taxonomy (choose which attribute, or the combined label). Include a train/val split by page.

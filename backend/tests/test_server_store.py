@@ -138,11 +138,12 @@ def test_progress_leaves_out_section_and_component_boxes():
     page = PageFile.model_validate_json((FIXTURES / "stackoverflow_com.json").read_bytes())
     page.annotations = [
         _box({}, n=1),
-        _box({"Taxonomy": "Header"}, n=2, kind="section"),  # a container, not work to label
+        _box({"Taxonomy": "Header"}, n=2, kind="section", status="suggested"),  # a container
         _box({"Component": "Card"}, n=3, kind="component"),
     ]
     progress = page_progress(page, ATTRS)
     assert (progress.boxes, progress.empty, progress.partial) == (1, 1, 0)
+    assert progress.suggested == 1  # but a suggested section does wait for review
     assert progress.labeled == dict.fromkeys(ATTRS, 0)
 
 

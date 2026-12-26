@@ -8,6 +8,8 @@ Merge policy:
 - A label a person gave is never overwritten. That covers the sources `human`, `preset`,
   `legacy` (labeled by hand in v2), `inherited` (from a section a person labeled), and any
   value whose source isn't recorded.
+- On a suggested box that a person reviewed (accepted or edited), no label is replaced.
+  Empty attributes can still be filled.
 - Between suggesters, higher confidence wins; a tie goes to the later suggester. A label
   without a confidence counts as 0.
 - A proposed box that overlaps an existing box of the same kind (IoU ≥ MATCH_IOU) labels
@@ -139,7 +141,8 @@ class _Merger:
                 continue
             if current is not None:
                 current_source = (box.label_sources or {}).get(attr_id)
-                if current_source not in SUGGESTER_SOURCES:
+                reviewed = box.source in SUGGESTER_SOURCES and box.status != "suggested"
+                if reviewed or current_source not in SUGGESTER_SOURCES:
                     self.report.kept_human += 1
                     continue
                 if confidence.get(attr_id, 0.0) < (box.confidence or {}).get(attr_id, 0.0):

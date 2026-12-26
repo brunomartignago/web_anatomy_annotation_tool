@@ -8,8 +8,9 @@ import type { Annotation } from '../api/annotation'
 import type { TaxonomyAttribute } from '../api/types'
 import { completeness } from '../canvas/geometry'
 import { isContainer } from '../editor/inheritance'
+import { isSuggested, reviewOrder } from '../editor/review'
 
-export type BoxFilter = 'all' | 'empty' | 'partial' | 'done'
+export type BoxFilter = 'all' | 'review' | 'empty' | 'partial' | 'done'
 
 export interface LabelState {
   kind: 'none' | 'single' | 'mixed'
@@ -99,9 +100,11 @@ const FILTER_STATE = { empty: 'empty', partial: 'partial', done: 'complete' } as
 
 /**
  * Indices (into `boxes`) of the boxes shown under a filter, in file order. "All" includes
- * section and component boxes; Empty / Partial / Done are about elements only.
+ * section and component boxes; Empty / Partial / Done are about elements only. "To review"
+ * is every suggestion, in the order Tab goes through them: least sure first.
  */
 export function filterBoxes(boxes: Annotation[], attributeIds: string[], filter: BoxFilter): number[] {
+  if (filter === 'review') return reviewOrder(boxes, attributeIds).map((p) => p.index)
   const indices: number[] = []
   boxes.forEach((box, i) => {
     if (box.status === 'rejected') return
@@ -118,7 +121,14 @@ export function filterCounts(
   boxes: Annotation[],
   attributeIds: string[],
 ): Record<BoxFilter | 'elements', number> {
-  const counts = { all: live(boxes).length, elements: 0, empty: 0, partial: 0, done: 0 }
+  const counts = {
+    all: live(boxes).length,
+    review: boxes.filter(isSuggested).length,
+    elements: 0,
+    empty: 0,
+    partial: 0,
+    done: 0,
+  }
   for (const box of liveElements(boxes)) {
     counts.elements += 1
     const state = completeness(box.labels, attributeIds)
