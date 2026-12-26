@@ -109,6 +109,9 @@ Decisions only Bruno can make are marked **🟡 DECIDE**. Claude Code should sto
   - The `page-labeler` agent labels 5 captured pages from the screenshot alone. `annotool review build` compares it with the suggester, and Bruno answers the grouped differences plus 30 spot checks instead of labeling everything by hand.
   - ✅ Reviewed 2026-12-26. Accuracy and 3 proposed changes are in [`docs/EVAL.md`](EVAL.md), and the settled labels are in the `reviewed` project.
   - Decided 2026-12-26: a picture and its caption are **two boxes** (the CNN rule), because their Form and Function differ.
+- [x] **4.2c One box per element** (added after the 4.2b review: 214 of the tool's 772 boxes were unwanted)
+  - Simple elements keep the outer box, groups keep their parts, and words inside a sentence have no box of their own.
+  - ✅ Tests cover each case. Boxes worth keeping went from 72% to 92% on the reviewed pages and from 82% to 90% on an unseen page (Microsoft). Numbers are in [`docs/EVAL.md`](EVAL.md).
 - [ ] **3.6b Select similar by DOM signature** (moved here from Phase 3: it needs boxes linked to DOM nodes, which 4.2 creates)
   - Shift+A first matches boxes with the same DOM signature (tag + role + class stem), then falls back to 3.6a. A box's `dom` link has `index`, `tag`, `role` and `selector` but no classes, so the class stem comes from `dom.json` by `index` (a small endpoint, or the signature stored when 4.2 builds the box).
 - [ ] **4.3 Rule suggester**

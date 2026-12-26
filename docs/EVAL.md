@@ -4,6 +4,8 @@
 
 ## Result
 
+This is the tool as it was during the review. For the current version, see [One box per element](#one-box-per-element-26-december-2026).
+
 | Measure | Tool | Agent |
 |---|---|---|
 | Elements found | 558/567 (98%) | 509/567 (90%) |
@@ -62,12 +64,32 @@ Amazon also has 145 boxes that Bruno drew by hand earlier (no labels). They're t
 - **Template section is mostly missing.** The tool only knows Header and Footer, so it gave no section for 414 of the 527 shared elements. Columns are roadmap 4.3.
 - **The agent's 74% on Amazon is mostly a rule difference.** Bruno drew picture and caption as one box there, and whole carousel slides as one box. On CNN he drew image and title separately, and the agent was told the CNN rule. Bruno has since confirmed the CNN rule (two boxes), so his Amazon boxes for product tiles and slides don't follow the current rule.
 
-## Proposed changes (not applied)
-1. **Drop boxes inside a link, button or input that already has one.** 70 of the 127 such boxes were unwanted. The other 57 are Amazon footer names and descriptions, which are wanted, so a link holding a name *and* a description should lose its outer box instead. Another 73 unwanted boxes are outer boxes of that kind. This is a change in `dom.py`, not in `dom_hints`.
+## Proposed changes (1 applied, 2 and 3 not)
+1. **One box per element.** Done, see below.
 2. **Links inside a `<header>` or `<footer>` are Menu.** Against the reviewed labels it fixes 29 boxes and breaks 3. Also matching class names reaches many more (112 fixed, 23 broken, measured before the review), so that needs geometry (4.3) first.
 3. **Elements with a "button" or "btn" class are Button.** Against the reviewed labels it fixes 14 boxes and breaks 7, so it needs a visual check (does it have a fill or border?), which `dom.json` doesn't record yet.
 
 Card and Banner can't be fixed from class names: they matched 0 of 43 and 10 of 40. The agent is the better source for Component until 4.3.
+
+## One box per element (26 December 2026)
+The DOM suggester now leaves one box per element (`dom.py › _untangle`):
+- **Simple element** (a button with a text and an icon): keeps the outer box and drops the pieces.
+- **Group** (a link around a picture and caption, or a name and description): keeps the parts and drops the outer box.
+- Words inside a sentence, empty links stretched over other boxes, and labels lying on a form field are dropped.
+
+| Page set | Measure | Before | After |
+|---|---|---|---|
+| 5 reviewed pages (used to tune the rules) | Boxes worth keeping | 558/772 (72%) | 546/592 (92%) |
+| | Elements found | 558/567 (98%) | 546/567 (96%) |
+| | Function right | 387/470 (82%) | 407/477 (85%) |
+| Microsoft (never used for tuning) | Boxes worth keeping | 124/151 (82%) | 124/138 (90%) |
+| | Elements found | 124/139 (89%) | 124/139 (89%) |
+| | Function right | 86/103 (83%) | 92/108 (85%) |
+
+- **Microsoft is the number to trust**, with one caveat: its labels come from the blind agent and Bruno hasn't reviewed them. The page was chosen and the rules were committed before anyone saw its result. Now that it has been looked at, use another page for the next test.
+- **What it costs:** 12 more missed elements on the reviewed pages. Ten are Amazon's "33% off / Limited time deal" pairs, which now get one box instead of two.
+- **What it still misses on Microsoft:** ten of the 15 are carousel controls and very padded menu links. The menu links are boxed, but too loosely to count as a match.
+- **Not fixed:** Component (52% on the reviewed pages, 59% on Microsoft) and columns.
 
 ## Limits
 - Five pages, and both labelers were built by the same AI, so they can share mistakes. The 30 spot checks are the only test of that.

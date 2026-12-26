@@ -122,6 +122,7 @@ Form, Function, Component: the element axes. *Taxonomy* (attribute name) means t
   - **Tightening** (`agent.tighten`) gives up when a side keeps cutting through ink for 8 px. Before that, it inflated boxes on photos and dark icons.
   - **New agent files** may only be picked up after a while or in a new session. The app's preview pane blocks local image files, so the crops are embedded.
   - `uv` was missing from this PC on 2026-12-26. `backend/.venv/Scripts/` still works.
+- 4.2c: `dom.py › _untangle` leaves one box per element, after the wrapper collapse. A link is a group if it holds a picture and text, a heading and more text, or an icon far from its text. Form controls are never groups, unless they're wider than 80% of the page. Suggest never deletes boxes, so pages suggested before this change (e.g. `dom-gap`) keep their extra boxes. `agent-holdout/www_microsoft_com` was the unseen test page and has now been looked at, so pick another one next time.
 - Data: `data/` is its own **private** git repo (https://github.com/brunomartignago/web_anatomy_annotation_data). Its `.gitignore` is an allow-list (JSON, YAML, legacy CSV/TXT), so screenshots can't be committed. Commit there after labeling.
 - GitHub: `origin` = https://github.com/brunomartignago/web_anatomy_annotation_tool (public). The repo name differs from the package/CLI name `annotool`, and that's intentional. Push to `main` after each committed roadmap item.
 <!-- Claude Code: append dated, one-line learnings here -->
