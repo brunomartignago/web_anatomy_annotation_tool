@@ -38,7 +38,7 @@ Amazon also has 145 boxes that Bruno drew by hand earlier (no labels). They're t
 - **Form is solved** (97% agreement). **Function is good** (80%).
 - **Component is weak** (50%). The tool falls back to Blank when the code has no `<nav>` or "card" class.
 - **Template section is mostly missing.** The tool only knows Header and Footer, so it gave no section for 414 of the 527 shared elements. Columns are roadmap 4.3.
-- **The agent's 74% on Amazon is mostly a rule difference.** Bruno drew picture and caption as one box there, and whole carousel slides as one box. On CNN he drew image and title separately, and the agent was told the CNN rule.
+- **The agent's 74% on Amazon is mostly a rule difference.** Bruno drew picture and caption as one box there, and whole carousel slides as one box. On CNN he drew image and title separately, and the agent was told the CNN rule. Bruno has since confirmed the CNN rule (two boxes), so his Amazon boxes for product tiles and slides don't follow the current rule.
 
 ## Proposed changes (not applied)
 1. **Drop boxes inside a link, button or input that already has one.** Up to 127 fewer extra boxes. This is a change in `dom.py`, not in `dom_hints`.
