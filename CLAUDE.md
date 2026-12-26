@@ -126,6 +126,7 @@ Form, Function, Component: the element axes. *Taxonomy* (attribute name) means t
 - 4.3: `suggest/rules.py` proposes `kind: section` boxes and labels each element from the section it's in (source `rule`). Column 5 is still *proposed* in the taxonomy, so five blocks side by side are Column 0.
   - **Rows use layout boxes** (`el.bbox`), not content: a closed menu or a "skip" link can spill over the whole page. Only `position: fixed` counts as floating, except for a bar at the top.
   - **A carousel needs evidence** (a cut-off slide or buttons), not just the class name.
+  - **`reviewed` was relabeled** to the content-area rule on 2026-12-26 (88 section labels, source `rule`). Re-running `review apply` doesn't include that.
   - **A person's section wins** over an overlapping proposal, and `inheritance.ts` lets `rule` labels follow a corrected section.
   - **Testing:** the blind sections are in `sections-known` and `sections-unseen{,-2,-3}`. All 19 pages have now been looked at, so use new ones next time. Compare old and new rules on the *same* new pages: the scores vary a lot from page to page.
 - Data: `data/` is its own **private** git repo (https://github.com/brunomartignago/web_anatomy_annotation_data). Its `.gitignore` is an allow-list (JSON, YAML, legacy CSV/TXT), so screenshots can't be committed. Commit there after labeling.
