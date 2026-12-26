@@ -81,10 +81,9 @@ def blank_page():
     )
 
 
-@pytest.fixture
-def boxes(taxonomy, tmp_path):
+def suggest(taxonomy, folder, elements):
     """Run the DOM suggester; the new boxes by the DOM index they came from."""
-    folder = write_dom(tmp_path / "page")
+    write_dom(folder, elements)
     page, [report] = run_suggesters(
         blank_page(),
         [DomSuggester.from_taxonomy(taxonomy)],
@@ -94,6 +93,11 @@ def boxes(taxonomy, tmp_path):
     )
     assert report.error is None, report.error
     return {b.dom.index: b for b in page.annotations}
+
+
+@pytest.fixture
+def boxes(taxonomy, tmp_path):
+    return suggest(taxonomy, tmp_path / "page", ELEMENTS)
 
 
 def test_which_elements_become_boxes(boxes):
@@ -158,6 +162,108 @@ def test_controls_and_footer(boxes):
     assert boxes[23].labels["Function"] == "Checkbox"
     assert boxes[18].labels["Taxonomy"] == "Footer"
     assert boxes[20].labels["Function"] == "Text"  # the banner's own text is kept
+
+
+# ── One box per element: simple elements, groups and sentences ──
+
+
+def text(i, parent, tag, bbox, **extra):
+    return el(i, parent, tag, bbox, text_len=10, text_bbox=bbox, **extra)
+
+
+BODY = el(0, None, "body", [0, 0, 1920, 3000])
+
+
+def test_a_simple_element_keeps_its_outer_box(taxonomy, tmp_path):
+    found = suggest(
+        taxonomy,
+        tmp_path,
+        [
+            BODY,
+            el(1, 0, "button", [0, 0, 200, 50]),  # a button with a text and an arrow inside
+            text(2, 1, "span", [20, 15, 100, 20]),
+            el(3, 1, "svg", [150, 15, 20, 20]),
+            el(4, 0, "a", [0, 100, 60, 60], href=True),  # a link that is only an icon
+            el(5, 4, "svg", [20, 120, 20, 20]),
+            el(6, 0, "a", [300, 0, 160, 50], href=True),  # two lines of text, one link
+            text(7, 6, "span", [310, 5, 90, 15]),
+            text(8, 6, "span", [310, 25, 120, 18]),
+        ],
+    )
+    assert sorted(found) == [1, 4, 6]
+    # The dropped pieces still say what the element looks like.
+    assert (found[1].labels["Form"], found[1].labels["Function"]) == ("Typo", "Button")
+    assert (found[4].labels["Form"], found[4].labels["Function"]) == ("Icon", "Link")
+    assert (found[6].labels["Form"], found[6].labels["Function"]) == ("Typo", "Link")
+
+
+def test_a_group_keeps_its_parts(taxonomy, tmp_path):
+    found = suggest(
+        taxonomy,
+        tmp_path,
+        [
+            BODY,
+            el(1, 0, "a", [0, 0, 300, 300], href=True),  # picture and caption
+            el(2, 1, "img", [0, 0, 300, 200]),
+            text(3, 1, "span", [0, 220, 200, 20]),
+            el(4, 0, "a", [400, 0, 200, 80], href=True),  # name and description
+            text(5, 4, "h5", [400, 0, 100, 20]),
+            text(6, 4, "span", [400, 25, 180, 40]),
+        ],
+    )
+    assert sorted(found) == [2, 3, 5, 6]
+    assert found[2].labels["Function"] == "Link"  # the picture is what you click
+    assert found[3].labels["Function"] == "Text"
+    assert found[5].labels["Function"] == "Heading"
+
+
+def test_groups_that_do_not_look_like_one(taxonomy, tmp_path):
+    found = suggest(
+        taxonomy,
+        tmp_path,
+        [
+            BODY,
+            el(1, 0, "a", [0, 0, 400, 300], href=True, bg_image=True),  # photo tile
+            text(2, 1, "h3", [20, 250, 150, 20]),
+            el(3, 0, "a", [0, 400, 500, 30], href=True),  # title, arrow at the far end
+            text(4, 3, "h2", [0, 400, 200, 30]),
+            el(5, 3, "svg", [480, 405, 20, 20]),
+            el(6, 0, "button", [0, 500, 1920, 80]),  # a strip across the page
+            text(7, 6, "span", [900, 530, 80, 20]),
+        ],
+    )
+    assert sorted(found) == [1, 2, 4, 5, 7]
+
+
+def test_boxes_lying_on_each_other(taxonomy, tmp_path):
+    found = suggest(
+        taxonomy,
+        tmp_path,
+        [
+            BODY,
+            text(1, 0, "p", [10, 10, 100, 20]),
+            el(2, 0, "a", [0, 0, 200, 40], href=True),  # an empty link stretched over the text
+            el(3, 0, "input", [0, 100, 300, 50], input_type="email"),
+            text(4, 0, "label", [10, 115, 100, 20]),  # a label printed inside the field
+            text(5, 0, "label", [0, 80, 100, 15]),  # a label above it
+        ],
+    )
+    assert sorted(found) == [1, 3, 5]
+
+
+def test_words_inside_a_sentence_have_no_box(taxonomy, tmp_path):
+    found = suggest(
+        taxonomy,
+        tmp_path,
+        [
+            BODY,
+            text(1, 0, "p", [0, 0, 600, 40]),
+            text(2, 1, "a", [100, 2, 80, 16], href=True),
+            text(3, 0, "p", [0, 100, 120, 20]),
+            text(4, 3, "a", [125, 100, 80, 20], href=True),  # follows the sentence
+        ],
+    )
+    assert sorted(found) == [1, 3, 4]
 
 
 def test_no_dom_json_means_no_proposals(taxonomy, tmp_path):

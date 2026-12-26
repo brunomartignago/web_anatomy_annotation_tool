@@ -10,6 +10,11 @@ Noise removal:
   `a > picture > img` is one "Image · Link" box.
 - A wrapper with exactly one box inside passes its own hints down to it, so the link in
   `<h2><a>…</a></h2>` gets Heading (0.95 beats Link's 0.85).
+- One box per element (`_untangle`). A simple element, such as a button with a text and an
+  icon in it, keeps its outer box and drops the pieces. A group, such as a link around a
+  picture and a caption or a name and a description, keeps the parts and drops the outer
+  box. Links and other words inside a sentence belong to the sentence's box. Empty links
+  stretched over other boxes, and labels or icons lying on a form control, are dropped.
 - Boxes under MIN_SIZE px, and boxes fully covered by a fixed or sticky overlay that isn't
   their ancestor (a cookie banner over the first screen), are dropped.
 
@@ -33,6 +38,9 @@ from annotool.taxonomy import Taxonomy
 
 MIN_SIZE = 6  # px; smaller boxes are noise
 WRAPPER_IOU = 0.9  # a single child this close to its parent's box is the same box
+ICON_SIZE = 48  # px; media whose short side is up to this is an icon, not a picture
+TILE_SIZE = 100  # px; a link painted with a background image this big is a photo tile
+STRIP_SHARE = 0.8  # of the page width; a wider "button" is a strip with things on it
 OVERLAY_MAX_VIEWPORT_SHARE = 0.5  # bigger fixed layers are backdrops, not covers
 
 MEDIA_TAGS = {"img", "picture", "video", "canvas", "svg", "iframe"}
@@ -44,6 +52,17 @@ INTERACTIVE_ROLES = {
 }  # fmt: skip
 ELEMENT_ROLES = INTERACTIVE_ROLES | {"heading", "img"}
 TEXT_NODE = "text_node"  # pseudo-selector: the element has its own text
+
+
+def _contains(outer: Sequence[float], inner: Sequence[float], slack: float = 2) -> bool:
+    ox, oy, ow, oh = outer
+    x, y, w, h = inner
+    return (
+        x >= ox - slack
+        and y >= oy - slack
+        and x + w <= ox + ow + slack
+        and y + h <= oy + oh + slack
+    )
 
 
 @dataclass(frozen=True)
@@ -200,6 +219,8 @@ class DomSuggester:
                 if wrapper.best:
                     hints[sole[e.i]].update(wrapper)
 
+        self._untangle(boxes, hints, by_index, width)
+
         overlays = self._overlays(snapshot, els)
         result = []
         for anchor, members in sorted(boxes.items()):
@@ -225,6 +246,124 @@ class DomSuggester:
                 )
             )
         return result
+
+    @staticmethod
+    def _untangle(
+        boxes: dict[int, list[int]],
+        hints: dict[int, _Hints],
+        by_index: dict[int, DomElement],
+        page_width: float,
+    ) -> None:
+        """Leave one box per element: remove the pieces of simple elements, the outer box of
+        groups, and words inside a sentence. Labels move to the box that stays."""
+
+        def outer_boxes(anchor: int):
+            """The boxes around this one, nearest first."""
+            node = by_index[anchor].parent
+            seen = {anchor}
+            while node is not None and node in by_index:
+                owner = member_of.get(node)
+                if owner is not None and owner not in seen:
+                    seen.add(owner)
+                    yield owner
+                node = by_index[node].parent
+
+        def is_icon(el: DomElement) -> bool:
+            return el.tag in MEDIA_TAGS and min(el.bbox[2:]) <= ICON_SIZE
+
+        def is_picture(el: DomElement) -> bool:
+            return (el.tag in MEDIA_TAGS or el.bg_image) and min(el.bbox[2:]) > ICON_SIZE
+
+        def is_heading(anchor: int) -> bool:
+            return hints[anchor].best.get("Function", ("", 0))[0] == "Heading"
+
+        def is_apart(icon: int, text: int) -> bool:
+            """An arrow at the far end of a title is an element of its own."""
+            x, _, w, _ = by_index[icon].bbox
+            tx, _, tw, _ = by_index[text].text_bbox or by_index[text].bbox
+            return max(x - (tx + tw), tx - (x + w)) > ICON_SIZE
+
+        member_of = {m: anchor for anchor, members in boxes.items() for m in members}
+        inside: dict[int, list[int]] = defaultdict(list)
+        for anchor in boxes:
+            for outer in outer_boxes(anchor):
+                inside[outer].append(anchor)
+
+        # Words in a sentence: text within the area of the text around it.
+        dropped: set[int] = set()
+        for outer, inner in inside.items():
+            area = by_index[outer].text_bbox
+            if area is None:
+                continue
+            for anchor in inner:
+                el = by_index[anchor]
+                if el.text_bbox is not None and _contains(area, el.text_bbox):
+                    dropped.add(anchor)
+
+        for outer in sorted(inside):  # parents come before children
+            members = [by_index[m] for m in boxes[outer]]
+            if outer in dropped or not any(
+                m.tag in INTERACTIVE_TAGS or m.href or m.role in INTERACTIVE_ROLES for m in members
+            ):
+                continue
+            parts = [a for a in inside[outer] if a not in dropped]
+            texts = [a for a in parts if by_index[a].text_len > 0]
+            if by_index[outer].text_len > 0:
+                texts.append(outer)
+            pictures = [a for a in parts if is_picture(by_index[a])]
+            icons = [a for a in parts if is_icon(by_index[a])]
+            is_control = any(m.tag in CONTROL_TAGS for m in members)
+            if (
+                not is_control
+                and texts
+                and any(m.bg_image and min(m.bbox[2:]) >= TILE_SIZE for m in members)
+            ):
+                continue  # a photo tile with text on it: the photo and the texts all count
+            is_group = (
+                (pictures and texts)
+                or (len(texts) > 1 and any(map(is_heading, texts)))
+                or (not is_control and any(is_apart(i, t) for i in icons for t in texts))
+                or (parts and by_index[outer].bbox[2] >= STRIP_SHARE * page_width)
+            )
+            if is_group:
+                function = hints[outer].best.get("Function")
+                for a in pictures:
+                    if function:
+                        hints[a].add("Function", *function)
+                if outer not in texts:
+                    dropped.add(outer)
+                continue
+            for look in (texts, pictures, icons):
+                if look:
+                    for a in look:
+                        if form := hints[a].best.get("Form"):
+                            hints[outer].add("Form", *form)
+                    break
+            dropped.update(parts)
+        for anchor in dropped:
+            del boxes[anchor]
+        dropped.clear()
+
+        # Not nested in the code, but on top of each other on the page.
+        controls = [a for a in boxes if by_index[a].tag in CONTROL_TAGS]
+        for anchor in boxes:
+            el = by_index[anchor]
+            if el.tag in CONTROL_TAGS:
+                continue
+            if any(_contains(by_index[c].bbox, el.text_bbox or el.bbox) for c in controls):
+                dropped.add(anchor)
+            elif el.href and not el.text_len and not inside[anchor] and el.tag == "a":
+                under = [
+                    a for a in boxes
+                    if a != anchor and _contains(el.bbox, by_index[a].text_bbox or by_index[a].bbox)
+                ]  # fmt: skip
+                for a in under:
+                    if "Function" not in hints[a].best and "Function" in hints[anchor].best:
+                        hints[a].add("Function", *hints[anchor].best["Function"])
+                if under:
+                    dropped.add(anchor)
+        for anchor in dropped:
+            del boxes[anchor]
 
     def _own_hints(self, el: DomElement, by_index: dict[int, DomElement]) -> _Hints:
         found = _Hints()
