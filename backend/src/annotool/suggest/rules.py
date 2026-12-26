@@ -16,8 +16,9 @@ It turns the theory in `web-ui.yaml › rules.sections` into section boxes, usin
      Column 0.
 4. Blocks that follow each other with the same columns are joined.
 
-Fixed and sticky boxes (cookie banners, chat buttons) float over the layout and are ignored.
-Elements then get the label of the section their centre is in. A section that a person drew
+Fixed boxes (cookie banners, chat buttons, dialogs) float over the layout and are ignored,
+except for a bar at the top, which is part of the header.
+Elements then get the label of the section their centre is in, or of the nearest one. A section that a person drew
 or changed wins over a proposed one that overlaps it.
 """
 
@@ -40,6 +41,7 @@ TOP_SHARE = 0.25  # a header starts within this share of the first screen
 BANNER_WIDTH = 0.6  # of the page; headers and footers are at least this wide
 CONTENT_MIN, CONTENT_MAX = 0.4, 0.97  # of the page; wider containers are backgrounds
 ROW_OVERLAP = 0.2  # of the shorter one; items overlapping less vertically are two rows
+NEARBY = 100  # px; an element this close to a section belongs to it
 PANEL_MIN_HEIGHT = 100  # px; anything shorter beside wide content is just an item
 CAROUSEL = re.compile(r"carousel|slider|swiper|slick|slideshow", re.I)
 CONFIDENCE = {"landmark": 0.85, "named": 0.75, "columns": 0.7, "panel": 0.6, "single": 0.6}
@@ -100,6 +102,19 @@ def _name(el: DomElement) -> str:
     return " ".join([el.tag, el.id or "", *(el.classes or [])])
 
 
+def section_of(bbox: Sequence[float], sections: Sequence[tuple]) -> tuple | None:
+    """The section (a tuple starting with its bbox) that a box's centre is in: the smallest
+    one, or else the nearest one within NEARBY px."""
+    cx, cy = bbox[0] + bbox[2] / 2, bbox[1] + bbox[3] / 2
+
+    def distance(section: tuple) -> float:
+        x, y, w, h = section[0]
+        return max(x - cx, cx - (x + w), y - cy, cy - (y + h), 0.0)
+
+    near = [s for s in sections if distance(s) <= NEARBY]
+    return min(near, key=lambda s: (distance(s), s[0][2] * s[0][3]), default=None)
+
+
 class RuleSuggester:
     id = "rule"
 
@@ -146,13 +161,9 @@ class RuleSuggester:
         for box in boxes:
             if box.kind != "element" or box.status == "rejected":
                 continue
-            cx, cy = box.bbox[0] + box.bbox[2] / 2, box.bbox[1] + box.bbox[3] / 2
-            around = [
-                s for s in labelers
-                if s[0][0] <= cx <= s[0][0] + s[0][2] and s[0][1] <= cy <= s[0][1] + s[0][3]
-            ]  # fmt: skip
-            if around:
-                _, label, confidence = min(around, key=lambda s: s[0][2] * s[0][3])
+            found = section_of(box.bbox, labelers)
+            if found:
+                _, label, confidence = found
                 proposals.append(LabelBox(box.id, {ATTRIBUTE: label}, {ATTRIBUTE: confidence}))
         return proposals
 
@@ -220,8 +231,8 @@ class RuleSuggester:
             kids[e.parent if e.parent in known else None].append(e)
 
         def build(e: DomElement) -> _Node | None:
-            if e.position in ("fixed", "sticky") and e.bbox[1] > EDGE:
-                return None  # floats over the page; a sticky header at the top is layout
+            if e.position == "fixed" and not self._is_top_bar(e, width, snapshot.viewport.height):
+                return None  # floats over the page
             children = [n for k in kids[e.i] if (n := build(k)) is not None]
             box = None
             if e.text_len > 0 and e.text_bbox:
@@ -249,6 +260,11 @@ class RuleSuggester:
             return roots[0]
         return _Node(roots[0].el, _union(r.rect for r in roots), roots)
 
+    @staticmethod
+    def _is_top_bar(e: DomElement, width: float, screen: float) -> bool:
+        _, y, w, h = e.bbox
+        return e.position == "fixed" and y <= EDGE and w >= BANNER_WIDTH * width and h < screen / 4
+
     def _header(self, root: _Node, width: float, screen: float) -> tuple[float, float]:
         """Where the header ends, and how sure that is."""
         best = (0.0, 0.0)
@@ -257,7 +273,11 @@ class RuleSuggester:
             if y > TOP_SHARE * screen or w < BANNER_WIDTH * width or h > 0.5 * screen:
                 continue
             landmark = node.el.tag == "header" or node.el.role == "banner"
-            if landmark or re.search("header", _name(node.el), re.I):
+            if (
+                landmark
+                or re.search("header|masthead", _name(node.el), re.I)
+                or self._is_top_bar(node.el, width, screen)
+            ):
                 end = max(y + h, node.rect[3]) if node.rect[3] < 0.5 * screen else y + h
                 best = max(best, (end, CONFIDENCE["landmark" if landmark else "named"]))
         return best
@@ -329,7 +349,9 @@ class RuleSuggester:
         def single(r: Rect) -> None:
             out.append(_Block([r], ["Column 0"], CONFIDENCE["single"]))
 
-        if CAROUSEL.search(_name(node.el)) or not node.children:
+        if not node.children or (
+            CAROUSEL.search(_name(node.el)) and not self._is_grid(node, page_width)
+        ):
             return single(node.rect)
         if node.own is not None:
             # A background or text of its own: the things on it are one block with it.
@@ -345,6 +367,13 @@ class RuleSuggester:
                 out.append(block)
             else:
                 single(_union(n.rect for n in row))
+
+    def _is_grid(self, node: _Node, page_width: float) -> bool:
+        """Two or more rows of side-by-side items don't scroll sideways."""
+        while len(node.children) == 1:
+            node = node.children[0]
+        rows = [r for r in self._rows(node.children, page_width) if len(self._cells(r)) > 1]
+        return len(rows) > 1
 
     @staticmethod
     def _rows(nodes: list[_Node], page_width: float) -> list[list[_Node]]:
@@ -415,7 +444,8 @@ class RuleSuggester:
                 for r, cell in zip(rects, cells, strict=True)
             ]
         starts = [s for s, _ in spans]
-        ends = [*starts[1:], spans[-1][1]]
+        gaps = [max(0.0, b[0] - a[1]) for a, b in pairwise(spans)]
+        ends = [*starts[1:], spans[-1][1] + sum(gaps) / len(gaps)]  # the last has one too
         shares = [(e - s) / area for s, e in zip(starts, ends, strict=True)]
 
         def is_panel(i: int) -> bool:

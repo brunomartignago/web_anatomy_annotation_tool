@@ -10,7 +10,7 @@ from annotool.capture.dom import DomSnapshot
 from annotool.models import PageFile, PageInfo, TaxonomyRef
 from annotool.suggest import default_suggesters
 from annotool.suggest.base import run_suggesters
-from annotool.suggest.rules import RuleSuggester
+from annotool.suggest.rules import RuleSuggester, section_of
 from annotool.taxonomy import load_taxonomy
 
 REPO = Path(__file__).resolve().parents[2]
@@ -184,6 +184,13 @@ def test_a_slight_vertical_overlap_does_not_join_rows(taxonomy):
     assert labels(taxonomy, page) == ["Column 0", "Column 1", "Column 2"]
 
 
+def test_the_last_column_counts_a_gap_too(taxonomy):
+    page = Page()
+    main = centered(page)  # 190 px is under 20% of 1000 px, but 190 + a 40 px gap isn't
+    page.row(main, 500, 300, [(460 + 230 * i, 190) for i in range(4)])
+    assert labels(taxonomy, page)[1:] == ["Column 1", "Column 2", "Column 3", "Column 4"]
+
+
 def test_column_width_is_the_columns_box_not_its_text(taxonomy):
     page = Page()
     main = centered(page)
@@ -202,6 +209,38 @@ def test_a_carousel_is_one_block(taxonomy):
     assert labels(taxonomy, page) == ["Column 0"]
 
 
+def test_a_grid_called_carousel_is_still_a_grid(taxonomy):
+    page = Page()
+    main = centered(page)
+    grid = page.box(main, 460, 500, 1000, 620, classes=["carousel-grid"])
+    for y in (500, 820):
+        for x in (460, 970):
+            page.text(page.box(grid, x, y, 490, 300), x, y, 400, 280)
+    assert labels(taxonomy, page) == ["Column 0", "Column 1", "Column 2"]
+
+
+def test_a_layer_over_the_whole_screen_is_not_layout(taxonomy):
+    page = two_columns()
+    page.box(page.body, 0, 0, W, 1080, "iframe", position="fixed")
+    assert labels(taxonomy, page) == ["Column 0", "Column 1", "Column 2"]
+
+
+def test_a_bar_fixed_or_sticky_at_the_top_is_the_header(taxonomy):
+    page = two_columns()
+    bar = page.box(page.body, 0, 0, W, 50, position="fixed")
+    page.text(bar, 20, 15, 100)
+    assert labels(taxonomy, page) == ["Header", "Column 0", "Column 1", "Column 2"]
+
+    page = two_columns()
+    top = page.box(page.body, 0, 0, W, 50, "header")
+    page.text(top, 20, 15, 100)
+    bar = page.box(page.body, 0, 50, W, 80, position="sticky", classes=["main-header"])
+    page.text(bar, 20, 80, 100)
+    found = sections(taxonomy, page)
+    assert [s.label for s in found] == ["Header", "Column 0", "Column 1", "Column 2"]
+    assert found[0].bbox[1] + found[0].bbox[3] == 100
+
+
 def test_floating_boxes_are_not_layout(taxonomy):
     page = Page()
     main = centered(page)
@@ -209,6 +248,13 @@ def test_floating_boxes_are_not_layout(taxonomy):
     chat = page.box(page.body, 1700, 600, 200, 80, position="fixed")
     page.text(chat, 1710, 610, 100)
     assert labels(taxonomy, page) == ["Column 0", "Column 1", "Column 2"]
+
+
+def test_an_element_belongs_to_the_section_around_it_or_the_nearest():
+    big, small = ((0, 0, 1000, 1000), "big"), ((100, 100, 200, 200), "small")
+    assert section_of((150, 150, 20, 20), [big, small]) == small
+    assert section_of((1040, 500, 20, 20), [big, small]) == big  # 50 px outside
+    assert section_of((1500, 500, 20, 20), [big, small]) is None
 
 
 # ── As a suggester ──
