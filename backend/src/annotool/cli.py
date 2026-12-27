@@ -409,8 +409,7 @@ def suggest(
     suggesters = suggest_package.default_suggesters(tax)
     if not suggesters:
         typer.echo(
-            "No suggesters are registered (see annotool.suggest.default_suggesters). "
-            "Nothing to do."
+            "No suggesters are registered (see annotool.suggest.default_suggesters). Nothing to do."
         )
         return
     if only:
